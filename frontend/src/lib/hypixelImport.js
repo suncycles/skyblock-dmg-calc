@@ -4,6 +4,7 @@ import { emptyModifiers, emptyPetModifiers, emptyAccessoryModifiers } from './de
 import { fetchEnchantLevels, isUltimateEnchant } from './enchantEffects';
 import { derivePetDisplayName } from './petData';
 import { getPowerById } from './accessoryPowers';
+import { FRAGGED_BASE_IDS } from './alphaSvenT5';
 import { ATTRIBUTE_IDS } from './attributes';
 import { getMaxStarsForItem, MAX_MASTER_STARS } from './starring';
 import { getSpecialConfig } from './specialWeapons';
@@ -306,7 +307,8 @@ export function resolveDungeonizedFlag(summary, item) {
   // Necklace Defense +35 against Starred's +45), not the same item with a boost applied - so it is
   // always dungeon gear, and the Catacombs boost layers on top of those printed stats.
   const id = String(summary.id || '');
-  if (id.startsWith(STARRED_ID_PREFIX)) return true;
+  // Sven T5's Fragged slayer gear shares the prefix but isn't dungeon gear (lib/alphaSvenT5.js).
+  if (id.startsWith(STARRED_ID_PREFIX) && !FRAGGED_BASE_IDS[id]) return true;
   if (ALWAYS_DUNGEONIZED_IDS.has(id)) return true;
   const isDungeonCategory = String(item?.category || '').toUpperCase().startsWith(DUNGEON_CATEGORY_PREFIX);
   return isDungeonCategory && (summary.stars || 0) > 0;

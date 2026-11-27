@@ -2054,6 +2054,88 @@ try {
     assert.equal(before.collections[1].amount, 90000, 'apply stays pure');
   });
 
+  // 50p. Sven T5 alpha (lib/alphaSvenT5.js): the catalog overlay, Fragged gear reading as its base,
+  // and every user-confirmed rule - all off unless the catalog carries `alphaChanges`.
+  await check('Sven T5 alpha changes', async () => {
+    const alpha = await server.ssrLoadModule('/src/lib/alphaSvenT5.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const accessoryPowers = await server.ssrLoadModule('/src/lib/accessoryPowers.js');
+    const specialWeapons = await server.ssrLoadModule('/src/lib/specialWeapons.js');
+    const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+    const item = (id, category, tier, lore) => ({ id, name: id, material: 'STONE', category, tier, lore });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      weapons: [item('TERMINATOR', 'BOW', 'LEGENDARY', ['§7Damage: §c+310']), item('POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+160'])],
+      armor: [item('MASTIFF_HELMET', 'HELMET', 'EPIC', []), { ...item('MASTIFF_CHESTPLATE', 'CHESTPLATE', 'EPIC', []), gemstone_slots: [{ slot_type: 'RUBY' }] }],
+      equipment: [item('ANNIHILATION_CLOAK', 'CLOAK', 'LEGENDARY', [])],
+      enchants: { enchants: { SWORD: ['critical', 'sharpness'], BOW: ['power'] }, levelData: {} },
+    };
+    const on = alpha.applyAlphaCatalog(catalog);
+    assert.equal(catalog.weapons[1].lore[0], '§7Damage: §c+160', 'the live catalog is never mutated');
+    const find = (list, id) => on[list].find((i) => i.id === id);
+    assert.equal(find('weapons', 'STARRED_TERMINATOR').category, 'BOW', 'a Fragged item keeps its base category');
+    assert.ok(find('weapons', 'POOCH_SWORD').lore.includes('§7Damage: §c+180'));
+    assert.deepEqual(find('armor', 'WOLFHOUND_CHESTPLATE').gemstone_slots, [{ slot_type: 'RUBY' }], "Wolfhound borrows Mastiff's slots");
+    assert.equal(find('armor', 'HELMET_OF_THE_PACK'), undefined, 'only items the catalog has are rewritten');
+    assert.ok(on.enchants.enchants.SWORD.includes('butcher') && !on.enchants.enchants.BOW.includes('butcher'));
+    assert.deepEqual(on.enchants.levelData.butcher.map((l) => l.level), [1, 2, 3, 4, 5, 6, 7]);
+    assert.ok(on.enchants.levelData.butcher[6].lore.some((l) => l.includes('50%')), 'Butcher VII is 50%');
+
+    // A Fragged Terminator is a Terminator to every id-keyed rule, with its own 320 Damage.
+    const gear = (entry) => ({ item: entry, modifiers: defaults.emptyModifiers() });
+    const term = await damageSources.collectDamageSources({ weapon: gear(find('weapons', 'STARRED_TERMINATOR')) }, on, { attributes: {} });
+    assert.equal(term.weaponId, 'TERMINATOR');
+    assert.equal(term.baseStats.damage, 320);
+    assert.equal(alpha.withFraggedBaseIds({ weapon: gear(catalog.weapons[0]) }).weapon.item.id, 'TERMINATOR');
+
+    const wolfhound = Object.fromEntries(armorSlots.ARMOR_SLOTS.map((slot, i) => [slot, gear(item(alpha.WOLFHOUND_SET[i], slot.toUpperCase(), 'LEGENDARY', []))]));
+    const loadout = {
+      ...wolfhound,
+      weapon: gear(item('POOCH_SWORD', 'SWORD', 'LEGENDARY', [])),
+      cloak: gear(item('ANNIHILATION_CLOAK', 'CLOAK', 'LEGENDARY', [])),
+      gloves: gear(item('VENGEFUL_MONARCH_GLOVES', 'GLOVES', 'LEGENDARY', ['§7Strength: §c+25'])),
+    };
+    const ALPHA_ON = { ...EMPTY_ITEM_DATA, alphaChanges: true };
+    const live = await damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, godPotionActive: true });
+    const pre = await damageSources.collectDamageSources(loadout, ALPHA_ON, { attributes: {}, godPotionActive: true });
+    const ids = (s) => s.multiplicative.map((e) => e.id);
+    assert.ok(!ids(live).includes('pooch-sword-pack-mentality') && !ids(live).includes('annihilation-cloak-slayer-damage') && !live.slayerBossStats, 'live rules unchanged');
+    assert.equal(pre.multiplicative.find((e) => e.id === 'pooch-sword-pack-mentality')?.value, 2);
+    const cloak = pre.multiplicative.find((e) => e.id === 'annihilation-cloak-slayer-damage');
+    assert.ok(cloak && near(cloak.value, 1.05) && cloak.condition.includes('Inferno Demonlord') && cloak.condition.includes('Sven Alpha'));
+    // God Potion's 66 Defense through Absolute Unit: +33 Crit Damage, under Wolfhound's 400 cap.
+    assert.ok(near(pre.baseStats.crit_damage - live.baseStats.crit_damage, 33));
+    const boss = finalDamage.selectBaseStats(pre, false, false, { name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+    const mob = finalDamage.selectBaseStats(pre, false, false, { name: 'Zombie', types: ['Undead'] });
+    assert.equal(boss.strength - mob.strength, 25, "Vengeful Monarch Gloves double the piece's stats against a Slayer Boss");
+
+    for (const [id, value] of [['SHAMAN_SWORD', 2], ['EDIBLE_MACE', 1.5]]) {
+      const s = await damageSources.collectDamageSources({ weapon: gear(item(id, 'SWORD', 'EPIC', [])) }, ALPHA_ON, { attributes: {} });
+      assert.equal(s.multiplicative.find((e) => e.conditionLabel === 'Wolves')?.value, value, `${id} vs wolves`);
+    }
+
+    const itchy = accessoryPowers.computeAccessoryTotalStats('ITCHY', 250, null, true);
+    // The tooltip's "At 250 Accessory Power" lines leave out the flat +15/+15 Unique Power Bonus.
+    const scaled = (k) => +(itchy[k] - (accessoryPowers.getPowerById('ITCHY').uniqueBonus[k] || 0)).toFixed(2);
+    assert.deepEqual(['strength', 'crit_damage', 'defense'].map(scaled), [23.14, 92.56, 46.28], 'matches the alpha Furball tooltip');
+    assert.ok('speed' in accessoryPowers.computeAccessoryTotalStats('ITCHY', 250, null) && !('speed' in itchy));
+
+    assert.equal(specialWeapons.computeWolfSlayerLevelBonus('EDIBLE_MACE', 9, true).damage, 45);
+    assert.deepEqual(specialWeapons.computeWolfSlayerLevelBonus('EDIBLE_MACE', 9), {});
+    assert.equal(specialWeapons.computeWolfSlayerLevelBonus('STARRED_POOCH_SWORD', 9).damage, 180);
+
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'STARRED_TERMINATOR' }, {}), false, 'Fragged slayer gear is not dungeon gear');
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'STARRED_BONZO_STAFF' }, {}), true);
+
+    const saved = { weapon: gear(catalog.weapons[1]) };
+    const refreshed = alpha.refreshAlphaChangedItems(saved, on);
+    assert.ok(refreshed.weapon.item.lore.includes('§7Damage: §c+180'), 'a saved Pooch Sword picks up the alpha stats');
+    assert.equal(alpha.refreshAlphaChangedItems(refreshed, on), refreshed, 'no change, same loadout');
+    assert.ok(alpha.refreshAlphaChangedItems(refreshed, catalog).weapon.item.lore.includes('§7Damage: §c+160'), 'and drops them when the switch is off');
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the

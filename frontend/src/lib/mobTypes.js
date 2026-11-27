@@ -17,6 +17,8 @@ export const ENCHANT_ID_MOB_TYPES = {
   cubism: ['Cubic'],
   impaling: ['Aquatic'],
   arcane: ['Woodland'],
+  // Sven T5 alpha (lib/alphaSvenT5.js): only in the catalog while the alpha switch is on.
+  butcher: ['Animal'],
 };
 
 export const MOB_TYPE_ENCHANTS = {

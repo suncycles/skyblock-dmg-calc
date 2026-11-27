@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBuild } from '../context/BuildContext';
 import { useTooltip } from '../context/TooltipContext';
-import { ALL_POWERS } from '../lib/accessoryPowers';
+import { useItemData } from '../context/ItemDataContext';
+import { ALL_POWERS, powerBaseStats } from '../lib/accessoryPowers';
 import { STAT_LABELS, formatStatValue } from '../lib/reforgeData';
 import { fetchNeuItem } from '../lib/neuItems';
 import { parseShorthandNumber } from '../lib/numberInput';
@@ -21,9 +22,9 @@ const iconImg = 'w-[70%] h-[70%] object-contain pixelated';
 const slotFillImg = 'w-full h-full object-cover pixelated';
 
 // Base stat lines shown for every power (Default and Stone alike).
-function buildBaseStatLines(power, heading) {
+function buildBaseStatLines(power, heading, alpha) {
   const lines = [`§6${heading}`];
-  for (const [key, value] of Object.entries(power.baseStats)) {
+  for (const [key, value] of Object.entries(powerBaseStats(power, alpha))) {
     const meta = STAT_LABELS[key];
     if (!meta) continue;
     lines.push(`§7${meta.label}: §${meta.color}${formatStatValue(key, value)}`);
@@ -49,6 +50,7 @@ export default function AccessoryPowerPicker() {
   const navigate = useNavigate();
   const { loadout, selectItem, setAccessoryMagicalPower, setAccessoryDungeonMagicalPower } = useBuild();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
+  const { alphaChanges } = useItemData();
   const [page, setPage] = useState(0);
   const hoveredIdRef = useRef(null);
 
@@ -72,7 +74,7 @@ export default function AccessoryPowerPicker() {
   function handleHover(power, e) {
     const anchor = e.currentTarget;
     hoveredIdRef.current = power.id;
-    const statLines = buildBaseStatLines(power, 'Base Stats');
+    const statLines = buildBaseStatLines(power, 'Base Stats', alphaChanges);
     const uniqueLines = buildUniqueBonusLines(power);
     const footer = ['', `§8${power.type}`, `§8Requires: ${power.requirement}`];
 
@@ -84,7 +86,9 @@ export default function AccessoryPowerPicker() {
     showTooltip([`§d§l${power.name}`, '', '§7Loading...'], anchor);
     fetchNeuItem(power.sourceItemId).then((data) => {
       if (hoveredIdRef.current !== power.id) return;
-      const realLore = data && data.lore && data.lore.length > 0 ? [formatItemName(data.displayname || power.sourceName), ...data.lore, ''] : [];
+      // The live stone's tooltip would contradict the alpha's new Itchy split shown below it.
+      const liveLoreStale = alphaChanges && power.id === 'ITCHY';
+      const realLore = !liveLoreStale && data && data.lore && data.lore.length > 0 ? [formatItemName(data.displayname || power.sourceName), ...data.lore, ''] : [];
       showTooltip([...realLore, ...statLines, ...uniqueLines, ...footer], anchor);
     });
   }

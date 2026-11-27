@@ -5,6 +5,7 @@
 // the comment after HEALTHY below.)
 
 import { TUNING_BOX_RATE, ECHO_OF_BOXES_RATE, computeEchoBoost } from './attributes';
+import { ALPHA_ITCHY_BASE_STATS } from './alphaSvenT5';
 
 export const STARTER_POWER = 'Starter Power';
 export const INTERMEDIATE_POWER = 'Intermediate Power';
@@ -445,13 +446,19 @@ export function computeTuningStats(tuning) {
   return stats;
 }
 
+// The base stats a power scales from. `alpha` is the Sven T5 switch (lib/alphaSvenT5.js), which
+// gives Itchy its new split.
+export function powerBaseStats(power, alpha = false) {
+  return alpha && power.id === 'ITCHY' ? ALPHA_ITCHY_BASE_STATS : power.baseStats;
+}
+
 // Combines a power's MP-scaled base stats + flat unique bonus + tuning-point stats into one {statKey: value} map.
-export function computeAccessoryTotalStats(powerId, mp, tuning) {
+export function computeAccessoryTotalStats(powerId, mp, tuning, alpha = false) {
   const stats = {};
   const power = getPowerById(powerId);
   if (power) {
     const multiplier = computeAccessoryMultiplier(mp);
-    for (const [key, base] of Object.entries(power.baseStats)) {
+    for (const [key, base] of Object.entries(powerBaseStats(power, alpha))) {
       stats[key] = (stats[key] || 0) + base * multiplier;
     }
     if (power.uniqueBonus) {

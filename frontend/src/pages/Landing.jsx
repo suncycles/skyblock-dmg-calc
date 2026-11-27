@@ -152,7 +152,7 @@ export default function Landing() {
     equipImportedWeapon,
     loadFullState,
   } = useBuild();
-  const { itemData, loading: itemDataLoading } = useItemData();
+  const { itemData, loading: itemDataLoading, alphaChanges } = useItemData();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const { confirmDialog, alertDialog } = useConfirmDialog();
   const damageSectionRef = useRef(null);
@@ -536,7 +536,7 @@ export default function Landing() {
     const power = getPowerById(item.id);
     // Dungeon accessories count twice in a dungeon, the same total the damage numbers use.
     const dungeonMp = useDungeonizedStats ? modifiers.dungeonMagicalPower || 0 : 0;
-    const stats = computeAccessoryTotalStats(item.id, modifiers.magicalPower + dungeonMp, modifiers.tuning);
+    const stats = computeAccessoryTotalStats(item.id, modifiers.magicalPower + dungeonMp, modifiers.tuning, alphaChanges);
     const lines = [
       `§d§l${formatItemName(item.name)}`,
       `§7${power ? power.type : ''}`,

@@ -125,7 +125,7 @@ export async function computeItemStatTotals(item, modifiers, itemData, ctx = {})
   const specialBonus = computeSpecialStatBonus(item.id, modifiers.special);
   const witherBladeBonus = computeWitherBladeCatacombsBonus(item.id, catacombsLevel);
   const daedalusBonus = computeDaedalusTamingBonus(item.id, tamingLevel);
-  const wolfSlayerBonus = computeWolfSlayerLevelBonus(item.id, wolfSlayerLevel);
+  const wolfSlayerBonus = computeWolfSlayerLevelBonus(item.id, wolfSlayerLevel, !!itemData?.alphaChanges);
   const enchantBonus = await computeEnchantStatBonuses(modifiers, itemData.enchants, maxedCollectionsCount);
 
   const boostPercent = computeCatacombsBoostPercent(catacombsLevel, modifiers.dungeonizeOldCurve, modifiers.stars, generalsMedallionDigits, modifiers.masterStars);

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isUltimateEnchant } from '../lib/enchantEffects';
 import { computeTotalTuningPoints } from '../lib/accessoryPowers';
 import { ATTRIBUTE_IDS, getAttributeMaxLevel } from '../lib/attributes';
@@ -24,6 +24,7 @@ import { countGemstoneSlots, getAllowedGemsForSlotType } from '../lib/gemstones'
 import { isReforgeApplicable } from '../lib/reforgeData';
 import { useItemData } from './ItemDataContext';
 import { getSpecialConfig } from '../lib/specialWeapons';
+import { refreshAlphaChangedItems } from '../lib/alphaSvenT5';
 import { MOB_LOCATIONS } from '../lib/mobLocations';
 import { GOD_POTION_MIXINS } from '../lib/godPotion';
 import { DEFAULT_DUNGEON_CLASS, MAX_DUNGEON_CLASS_LEVEL, isDungeonClassId } from '../lib/dungeonClass';
@@ -550,6 +551,18 @@ export function BuildProvider({ children }) {
 
   const canUndo = undoStackRef.current.length > 0;
   const canRedo = redoStackRef.current.length > 0;
+
+  // The alpha switch (ItemDataContext) rewrites a few existing items (lib/alphaSvenT5.js). The
+  // loadout holds its own item copies, so those slots are re-read whenever the catalog changes. Not
+  // an edit the user made, so it skips the undo history.
+  useEffect(() => {
+    if (!itemData.weapons.length) return;
+    const next = refreshAlphaChangedItems(loadoutRef.current, itemData);
+    if (next === loadoutRef.current) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    loadoutRef.current = next;
+    setLoadoutRaw(next);
+  }, [itemData]);
 
   // Doesn't need to trigger re-renders (only ever read at selectItem time), so a ref instead of
   // state - keeps removeSlot/selectItem's useCallback deps stable.

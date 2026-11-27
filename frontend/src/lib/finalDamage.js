@@ -20,6 +20,7 @@ import { resolveMobKey, SEA_CREATURE_MOBS, LAVA_SEA_CREATURE_MOBS } from './mobT
 import { ABILITY_DAMAGE_TABLE } from './abilityDamage';
 import { getMobLocations } from './mobLocations';
 import { getBestiaryStrengthBonus } from './bestiaryStrength';
+import { SLAYER_BOSS_MOBS } from './alphaSvenT5';
 import { hasFullSet, computeCrimsonSwipeInfo, FINAL_DESTINATION_STRENGTH, FINAL_DESTINATION_ATTACK_SPEED } from './armorSetBonuses';
 import { ARMOR_SLOTS } from './armorSlots';
 import { computeMobDamageReduction, computeMobMagicResistance, computeMobDefense, computeMobDefenseMultiplier } from './mobDefenses';
@@ -133,12 +134,20 @@ export function selectBaseStats(sources, useDungeonizedStats, useMasterMode, mob
   // Mage's Intelligence and Ability Damage (lib/dungeonClass.js). Added here rather than into the
   // stat blocks themselves so the Catacombs Boost never scales them - a class reward is not an item
   // stat. Already gated on the Dungeon toggle at collect time, so it is 0 outside a dungeon.
+  // Vengeful Monarch Gloves (Sven T5 alpha): a second copy of the piece's stats against a Slayer Boss.
+  const glovesStats =
+    sources.slayerBossStats && conditionMatchesMob(SLAYER_BOSS_MOBS.join(', '), mob)
+      ? sources.slayerBossStats[!useDungeonizedStats ? 'normal' : useMasterMode ? 'master' : 'dungeonized']
+      : null;
+  const withGloves = !glovesStats
+    ? withFinalDestination
+    : Object.fromEntries(Object.entries(withFinalDestination).map(([key, value]) => [key, value + (glovesStats[key] || 0)]));
   const classStats = sources.dungeonClassStats;
-  if (!classStats?.intelligence && !classStats?.ability_damage) return withFinalDestination;
+  if (!classStats?.intelligence && !classStats?.ability_damage) return withGloves;
   return {
-    ...withFinalDestination,
-    intelligence: (withFinalDestination.intelligence || 0) + (classStats.intelligence || 0),
-    ability_damage: (withFinalDestination.ability_damage || 0) + (classStats.ability_damage || 0),
+    ...withGloves,
+    intelligence: (withGloves.intelligence || 0) + (classStats.intelligence || 0),
+    ability_damage: (withGloves.ability_damage || 0) + (classStats.ability_damage || 0),
   };
 }
 
@@ -631,7 +640,8 @@ export function computeDpsBreakdown(sources, mob, loadout, useDungeonizedStats =
   // Terminator shoots 3 arrows at once, so its volley is 3x the single-arrow expected damage. Duplex
   // boosts only one of those three: arrow*(1+4%*level) + 2*arrow, rather than 3*arrow*(1+4%*level).
   const duplexLevel = getDuplexLevel(loadout);
-  const isTerminator = loadout.weapon?.item?.id === 'TERMINATOR';
+  // sources.weaponId, not the loadout's: a Fragged Terminator reads as its base (lib/alphaSvenT5.js).
+  const isTerminator = sources.weaponId === 'TERMINATOR';
   // The weapon's category, exposed so DamageSources.jsx can label this DPS source "Arrow" or
   // "Melee". A loadout holds one weapon, so the two labels are mutually exclusive by construction.
   const isBowWeapon = (loadout.weapon?.item?.category || '').toUpperCase().includes('BOW');
@@ -784,7 +794,8 @@ export function simulateHitByHit(
   const nonCritChance = 1 - critHitChance;
 
   const duplexLevel = getDuplexLevel(loadout);
-  const isTerminator = loadout.weapon?.item?.id === 'TERMINATOR';
+  // sources.weaponId, not the loadout's: a Fragged Terminator reads as its base (lib/alphaSvenT5.js).
+  const isTerminator = sources.weaponId === 'TERMINATOR';
   const duplexMultiplier = 1 + (DUPLEX_DAMAGE_PERCENT_PER_LEVEL * duplexLevel) / 100;
   const swipeInfo = computeCrimsonSwipeInfo(loadout, ARMOR_SLOTS);
   // Same bow-only Archer bonus arrow the DPS breakdown applies, per simulated hit.

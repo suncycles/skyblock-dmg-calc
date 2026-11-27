@@ -101,6 +101,16 @@ import {
   BASE_CRIT_DAMAGE,
 } from './playerStats';
 import { computeAccessoryTotalStats } from './accessoryPowers';
+import {
+  withFraggedBaseIds,
+  SLAYER_BOSS_MOBS,
+  SLAYER_MINIBOSS_MOBS,
+  ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+  ALPHA_WOLF_DAMAGE_MULTIPLIERS,
+  ALPHA_PACK_MENTALITY_SETS,
+  ALPHA_ABSOLUTE_UNIT_SETS,
+  VENGEFUL_GLOVES_ID,
+} from './alphaSvenT5';
 import { ENCHANT_ID_MOB_TYPES } from './mobTypes';
 import {
   GOD_POTION_STRENGTH_POTION,
@@ -671,6 +681,17 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
     });
     // Armor only: equipment and accessories carry Defense too.
     if (ARMOR_SLOTS.includes(slot)) out.armorDefense += totals.defense?.nonDungeonStarred || 0;
+    // Vengeful Monarch Gloves (Sven T5 alpha) double every stat on the piece against a Slayer Boss
+    // (user-confirmed: reforge and gemstones too). finalDamage.js's selectBaseStats adds this second
+    // copy once the target is known, as it does Final Destination's Ender-only stats.
+    if (itemData.alphaChanges && equipped.item.id === VENGEFUL_GLOVES_ID) {
+      out.slayerBossStats = { normal: {}, dungeonized: {}, master: {} };
+      for (const statKey of TRACKED_STATS) {
+        out.slayerBossStats.normal[statKey] = totals[statKey].nonDungeonStarred;
+        out.slayerBossStats.dungeonized[statKey] = totals[statKey].dungeonStarred;
+        out.slayerBossStats.master[statKey] = totals[statKey].masterStarred;
+      }
+    }
     for (const statKey of TRACKED_STATS) {
       const t = totals[statKey];
       // dungeonStarred/masterStarred fall back to nonDungeonStarred itself when the item isn't
@@ -780,8 +801,9 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
     // forwarded; Powers can also grant health/defense/speed/true_defense.
     // Dungeon accessories' Magical Power counts twice inside a dungeon, so the Dungeon and Master
     // totals scale the Power off the larger figure.
-    const accessoryStats = computeAccessoryTotalStats(item.id, modifiers.magicalPower, modifiers.tuning);
-    const dungeonAccessoryStats = computeAccessoryTotalStats(item.id, modifiers.magicalPower + (modifiers.dungeonMagicalPower || 0), modifiers.tuning);
+    const alpha = !!itemData.alphaChanges;
+    const accessoryStats = computeAccessoryTotalStats(item.id, modifiers.magicalPower, modifiers.tuning, alpha);
+    const dungeonAccessoryStats = computeAccessoryTotalStats(item.id, modifiers.magicalPower + (modifiers.dungeonMagicalPower || 0), modifiers.tuning, alpha);
     for (const statKey of ['strength', 'crit_chance', 'crit_damage', 'intelligence', 'ability_damage', 'bonus_attack_speed', 'ferocity']) {
       const dungeonValue = dungeonAccessoryStats[statKey] || 0;
       addFinalStatValue(out, statKey, accessoryStats[statKey] || 0, dungeonValue, dungeonValue, 'Accessory');
@@ -1310,7 +1332,8 @@ export async function collectDamageSources(
 ) {
   // A held Tier Boost raises the pet's rarity. Resolved once here, so every pet read below - its
   // stat curve, rarity-gated perks, lore, and the petEntriesCache key - sees the boosted rarity.
-  loadout = { ...loadout, pet: applyTierBoost(loadout.pet, itemData) };
+  // Fragged gear (Sven T5 alpha) is read under its base item's id - see lib/alphaSvenT5.js.
+  loadout = withFraggedBaseIds({ ...loadout, pet: applyTierBoost(loadout.pet, itemData) });
   const out = {
     // Applies in every mode: the Debuffs tile is shown whether or not the Dungeon toggle is on, and a
     // visible control that silently did nothing outside a dungeon would be a trap.
@@ -1389,7 +1412,9 @@ export async function collectDamageSources(
   // armor total AND the Mining Level / God Potion / Unlimited Fortitude inputs, which only this
   // scope has. Deliberately never added to baseStats - Defense itself is invisible to the user.
   // Absolute Unit caps the player's Defense, and Armored Tank reads the capped number.
-  const absoluteUnitSet = ABSOLUTE_UNIT_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
+  // The Sven T5 alpha (lib/alphaSvenT5.js) adds Armor of the Pack and Wolfhound to these sets.
+  const absoluteUnitSets = itemData.alphaChanges ? ALPHA_ABSOLUTE_UNIT_SETS : ABSOLUTE_UNIT_SETS;
+  const absoluteUnitSet = absoluteUnitSets.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
   out.playerDefense = Math.min(combinePlayerDefense(out.armorDefense, playerStats, attributes, godPotionActive), absoluteUnitSet?.defenseCap ?? Infinity);
   if (loadout.pet?.item?.petId === 'ANKYLOSAURUS') {
     const armoredTank = computeAnkylosaurusStrength(out.playerDefense, out.petOtherNums);
@@ -1591,7 +1616,7 @@ export async function collectDamageSources(
       });
     }
 
-    const wolfMultiplier = WOLF_DAMAGE_MULTIPLIERS[equipped.item.id];
+    const wolfMultiplier = WOLF_DAMAGE_MULTIPLIERS[equipped.item.id] ?? (itemData.alphaChanges ? ALPHA_WOLF_DAMAGE_MULTIPLIERS[equipped.item.id] : undefined);
     if (wolfMultiplier) {
       out.multiplicative.push({
         id: `${equipped.item.id.toLowerCase().replace(/_/g, '-')}-wolf-damage`,
@@ -1602,7 +1627,8 @@ export async function collectDamageSources(
         conditionLabel: 'Wolves',
       });
     }
-    const packMentalitySet = equipped.item.id === 'POOCH_SWORD' && PACK_MENTALITY_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
+    const packMentalitySets = itemData.alphaChanges ? ALPHA_PACK_MENTALITY_SETS : PACK_MENTALITY_SETS;
+    const packMentalitySet = equipped.item.id === 'POOCH_SWORD' && packMentalitySets.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
     if (packMentalitySet) {
       out.multiplicative.push({
         id: 'pooch-sword-pack-mentality',
@@ -1611,6 +1637,18 @@ export async function collectDamageSources(
         value: PACK_MENTALITY_MULTIPLIER,
         condition: WOLF_FAMILY_MOBS.join(', '),
         conditionLabel: 'Wolves',
+      });
+    }
+
+    // Sven T5 alpha (lib/alphaSvenT5.js): Annihilation Cloak's Unrelenting Destruction.
+    if (itemData.alphaChanges && equipped.item.id === 'ANNIHILATION_CLOAK') {
+      out.multiplicative.push({
+        id: 'annihilation-cloak-slayer-damage',
+        label: `${itemLabel} (Unrelenting Destruction)`,
+        source: slotLabel,
+        value: ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+        condition: [...SLAYER_BOSS_MOBS, ...SLAYER_MINIBOSS_MOBS].join(', '),
+        conditionLabel: 'Slayer Bosses and Minibosses',
       });
     }
 

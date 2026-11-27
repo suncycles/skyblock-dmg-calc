@@ -6,6 +6,8 @@
    cap and max bonus, Hypixel having never published the real curve. Daedalus Blade's and Emerald
    Blade's formulas are stated in their own lore. */
 
+import { FRAGGED_BASE_IDS, ALPHA_WOLF_SLAYER_DAMAGE_PER_LEVEL } from './alphaSvenT5';
+
 const SPECIAL_COLOR = 'b'; // aqua - distinct from Books (e), Art of War (6), Reforges (9), Gemstones (d)
 
 // Daedalus Blade's Taming-level Damage bonus (its pet-stat-copy half isn't modeled).
@@ -22,8 +24,11 @@ export function computeDaedalusTamingBonus(itemId, tamingLevel) {
 // Pooch's wolf-mob multiplier is hardcoded separately in lib/damageSources.js.
 const WOLF_SLAYER_DAMAGE_PER_LEVEL = { POOCH_SWORD: 20, SHAMAN_SWORD: 10 };
 
-export function computeWolfSlayerLevelBonus(itemId, wolfSlayerLevel) {
-  const rate = WOLF_SLAYER_DAMAGE_PER_LEVEL[itemId];
+// `alpha` is the Sven T5 switch (lib/alphaSvenT5.js): Edible Mace gains the mechanic, and a Fragged
+// Pooch Sword keeps its base's rate.
+export function computeWolfSlayerLevelBonus(itemId, wolfSlayerLevel, alpha = false) {
+  const id = FRAGGED_BASE_IDS[itemId] || itemId;
+  const rate = WOLF_SLAYER_DAMAGE_PER_LEVEL[id] ?? (alpha ? ALPHA_WOLF_SLAYER_DAMAGE_PER_LEVEL[id] : undefined);
   if (!rate || !wolfSlayerLevel) return {};
   return { damage: rate * wolfSlayerLevel };
 }

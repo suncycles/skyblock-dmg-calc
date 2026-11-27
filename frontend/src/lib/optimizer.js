@@ -259,21 +259,36 @@ const SLAYER_PET_PROGRESSION = [
 // Diana: Griffin only - its Sacred Strength scales Strength with pet level.
 const DIANA_PET_PROGRESSION = [[{ petId: 'GRIFFIN' }]];
 
-// Slayer weapon rewards: one worst-to-best chain per Slayer type, independent of the others.
+// Slayer weapon rewards: one worst-to-best chain per Slayer type, independent of the others. Each
+// chain ends on its Fragged weapon (Sven T5 alpha, lib/alphaSvenT5.js), which only resolves while the
+// alpha catalog is loaded - the ladder walker skips ids the catalog doesn't have.
 const SLAYER_WEAPON_PROGRESSION = {
-  zombie: [[{ id: 'UNDEAD_SWORD' }], [{ id: 'REVENANT_SWORD' }], [{ id: 'REAPER_SWORD' }], [{ id: 'AXE_OF_THE_SHREDDED' }]],
+  zombie: [
+    [{ id: 'UNDEAD_SWORD' }],
+    [{ id: 'REVENANT_SWORD' }],
+    [{ id: 'REAPER_SWORD' }],
+    [{ id: 'AXE_OF_THE_SHREDDED' }],
+    [{ id: 'STARRED_AXE_OF_THE_SHREDDED' }],
+  ],
   spider: [
     [{ id: 'SPIDER_SWORD' }],
     [{ id: 'RECLUSE_FANG' }],
     [{ id: 'TARANTULA_FANG' }],
     [{ id: 'SCORPION_FOIL' }],
     [{ id: 'STING' }],
+    [{ id: 'STARRED_STING' }],
   ],
-  enderman: [[{ id: 'VOIDWALKER_KATANA' }], [{ id: 'VOIDEDGE_KATANA' }], [{ id: 'VORPAL_KATANA' }], [{ id: 'ATOMSPLIT_KATANA' }]],
-  blaze_fire: [[{ id: 'FIREDUST_DAGGER' }], [{ id: 'BURSTFIRE_DAGGER' }], [{ id: 'HEARTFIRE_DAGGER' }]],
-  blaze_maw: [[{ id: 'MAWDUST_DAGGER' }], [{ id: 'BURSTMAW_DAGGER' }], [{ id: 'HEARTMAW_DAGGER' }]],
+  enderman: [
+    [{ id: 'VOIDWALKER_KATANA' }],
+    [{ id: 'VOIDEDGE_KATANA' }],
+    [{ id: 'VORPAL_KATANA' }],
+    [{ id: 'ATOMSPLIT_KATANA' }],
+    [{ id: 'STARRED_ATOMSPLIT_KATANA' }],
+  ],
+  blaze_fire: [[{ id: 'FIREDUST_DAGGER' }], [{ id: 'BURSTFIRE_DAGGER' }], [{ id: 'HEARTFIRE_DAGGER' }], [{ id: 'STARRED_HEARTFIRE_DAGGER' }]],
+  blaze_maw: [[{ id: 'MAWDUST_DAGGER' }], [{ id: 'BURSTMAW_DAGGER' }], [{ id: 'HEARTMAW_DAGGER' }], [{ id: 'STARRED_HEARTMAW_DAGGER' }]],
   // Wolf Slayer's other reward weapon, Edible Mace, is an ability weapon and stays out of this chain.
-  wolf: [[{ id: 'SHAMAN_SWORD' }], [{ id: 'POOCH_SWORD' }]],
+  wolf: [[{ id: 'SHAMAN_SWORD' }], [{ id: 'POOCH_SWORD' }], [{ id: 'STARRED_POOCH_SWORD' }]],
 };
 
 // Diana armor (user-set 2026-10-30), one chain per Kuudra family so a worn Kuudra piece walks its

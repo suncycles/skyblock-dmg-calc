@@ -1,7 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { WORKER_BASE_URL } from '../lib/apiConfig';
+import { applyAlphaCatalog } from '../lib/alphaSvenT5';
 
 const EMPTY = { weapons: [], armor: [], equipment: [], enchants: {}, costs: {}, lastFetched: null };
+
+// The top bar's "Toggle Alpha Changes" switch for the not-yet-live update (Sven T5). Lives here
+// because it swaps the catalog itself (lib/alphaSvenT5.js); everything downstream reads the
+// overlaid catalog's `alphaChanges` flag, so the live rules stay the default until it merges.
+const ALPHA_CHANGES_KEY = 'skydmgAlphaChanges';
 
 const ItemDataContext = createContext(null);
 
@@ -15,6 +21,12 @@ export function ItemDataProvider({ children }) {
   const [status, setStatus] = useState('Item data: not loaded');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [alphaChanges, setAlphaChangesState] = useState(() => localStorage.getItem(ALPHA_CHANGES_KEY) === 'true');
+  const setAlphaChanges = useCallback((value) => {
+    setAlphaChangesState(!!value);
+    localStorage.setItem(ALPHA_CHANGES_KEY, String(!!value));
+  }, []);
+  const shownItemData = useMemo(() => (alphaChanges ? applyAlphaCatalog(itemData) : itemData), [itemData, alphaChanges]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,7 +67,7 @@ export function ItemDataProvider({ children }) {
   }, [load]);
 
   return (
-    <ItemDataContext.Provider value={{ itemData, status, loading, error, refresh }}>
+    <ItemDataContext.Provider value={{ itemData: shownItemData, status, loading, error, refresh, alphaChanges, setAlphaChanges }}>
       {children}
     </ItemDataContext.Provider>
   );

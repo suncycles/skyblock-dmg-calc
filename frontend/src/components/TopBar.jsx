@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { getPageLabel } from '../lib/pageTitles';
 import { ENTRY_DISMISSED_KEY, SHOW_ENTRY_EVENT } from '../lib/entryScreen';
+import { useItemData } from '../context/ItemDataContext';
 import { useBuild } from '../context/BuildContext';
 
 // Build tools (Compare/Optimize/Import) first, then the reference pages.
@@ -46,6 +47,7 @@ export default function TopBar() {
   const { pathname } = useLocation();
   const pageLabel = getPageLabel(pathname);
   const { undo, redo, canUndo, canRedo } = useBuild();
+  const { alphaChanges, setAlphaChanges } = useItemData();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showFirstLaunchHint, setShowFirstLaunchHint] = useState(
     () => localStorage.getItem(FIRST_LAUNCH_KEY) !== '1',
@@ -130,10 +132,25 @@ export default function TopBar() {
                 Loadout
               </Link>
               <span className="hidden sm:inline text-white/25 text-sm select-none">/</span>
-              <span className="text-[13px] font-medium text-white/65 truncate">{pageLabel}</span>
+              <span className="min-w-0 text-[13px] font-medium text-white/65 truncate">{pageLabel}</span>
             </>
           )}
-          <nav className="ml-auto flex items-center gap-4 text-[12px] font-medium shrink-0">
+          {/* Fills the space between the crumbs and the nav and centers itself in it, so it never
+              covers either; the crumbs truncate first on a narrow screen. */}
+          <div className="flex-1 flex justify-center">
+            <label
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer select-none transition-colors ${
+                alphaChanges ? 'bg-amber-400/15 text-amber-300' : 'text-white/55 hover:text-white/80'
+              }`}
+              title="Preview the upcoming update's changes before they go live"
+            >
+              <input type="checkbox" checked={alphaChanges} onChange={(e) => setAlphaChanges(e.target.checked)} className="accent-amber-400 cursor-pointer" />
+              <span className="hidden lg:inline">Toggle Alpha Changes (Sven T5)</span>
+              <span className="hidden md:inline lg:hidden">Alpha (Sven T5)</span>
+              <span className="md:hidden">Alpha</span>
+            </label>
+          </div>
+          <nav className="flex items-center gap-4 text-[12px] font-medium shrink-0">
             <div className="flex items-center gap-1">
               <button
                 type="button"
