@@ -28,6 +28,9 @@ import {
   MONSTER_RAIDER_SET,
   MONSTER_RAIDER_MULTIPLIER,
   SKELETON_MASTER_SET,
+  PACK_MENTALITY_SETS,
+  PACK_MENTALITY_MULTIPLIER,
+  ABSOLUTE_UNIT_SETS,
   SKELETON_MASTER_PER_PIECE_MULTIPLIER,
   SKELETON_MASTER_FULL_SET_MULTIPLIER,
   SKELETON_MASTER_FULL_SET_PIECES,
@@ -269,9 +272,10 @@ const WITHER_BLADE_WEAPON_IDS = new Set(['HYPERION', 'ASTRAEA', 'VALKYRIE', 'SCY
 const NECRON_BLADE_WITHER_DAMAGE_PERCENT = 50;
 
 // Pooch Sword's "+200% Damage against Wolves" applies as a flat 2x rather than the 3x its text
-// implies, so it sits in the multiplicative bucket. "Wolves" covers the whole wolf family, the same
-// list as mobModelIcons.json's wolf.webp mapping.
-const POOCH_SWORD_WOLF_DAMAGE_MULTIPLIER = 2;
+// implies, so it sits in the multiplicative bucket; Shaman Sword's "+100%" is a flat 2x too
+// (user-confirmed). "Wolves" covers the whole wolf family, the same list as mobModelIcons.json's
+// wolf.webp mapping.
+const WOLF_DAMAGE_MULTIPLIERS = { POOCH_SWORD: 2, SHAMAN_SWORD: 2 };
 const WOLF_FAMILY_MOBS = [
   'Glacite Mutt',
   'Howling Spirit',
@@ -1384,7 +1388,9 @@ export async function collectDamageSources(
   // Computed here rather than inside collectBaseStats because it needs that function's finished
   // armor total AND the Mining Level / God Potion / Unlimited Fortitude inputs, which only this
   // scope has. Deliberately never added to baseStats - Defense itself is invisible to the user.
-  out.playerDefense = combinePlayerDefense(out.armorDefense, playerStats, attributes, godPotionActive);
+  // Absolute Unit caps the player's Defense, and Armored Tank reads the capped number.
+  const absoluteUnitSet = ABSOLUTE_UNIT_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
+  out.playerDefense = Math.min(combinePlayerDefense(out.armorDefense, playerStats, attributes, godPotionActive), absoluteUnitSet?.defenseCap ?? Infinity);
   if (loadout.pet?.item?.petId === 'ANKYLOSAURUS') {
     const armoredTank = computeAnkylosaurusStrength(out.playerDefense, out.petOtherNums);
     addBaseStat(out, 'strength', armoredTank, 'Ankylosaurus (Armored Tank)');
@@ -1585,12 +1591,24 @@ export async function collectDamageSources(
       });
     }
 
-    if (equipped.item.id === 'POOCH_SWORD') {
+    const wolfMultiplier = WOLF_DAMAGE_MULTIPLIERS[equipped.item.id];
+    if (wolfMultiplier) {
       out.multiplicative.push({
-        id: 'pooch-sword-wolf-damage',
+        id: `${equipped.item.id.toLowerCase().replace(/_/g, '-')}-wolf-damage`,
         label: `${itemLabel} (against Wolves)`,
         source: slotLabel,
-        value: POOCH_SWORD_WOLF_DAMAGE_MULTIPLIER,
+        value: wolfMultiplier,
+        condition: WOLF_FAMILY_MOBS.join(', '),
+        conditionLabel: 'Wolves',
+      });
+    }
+    const packMentalitySet = equipped.item.id === 'POOCH_SWORD' && PACK_MENTALITY_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
+    if (packMentalitySet) {
+      out.multiplicative.push({
+        id: 'pooch-sword-pack-mentality',
+        label: `Pack Mentality (${packMentalitySet.name})`,
+        source: slotLabel,
+        value: PACK_MENTALITY_MULTIPLIER,
         condition: WOLF_FAMILY_MOBS.join(', '),
         conditionLabel: 'Wolves',
       });
@@ -2038,6 +2056,13 @@ export async function collectDamageSources(
       Math.min(strengthTotals.mythologicalDungeonized, RADIOACTIVE_MAX_STRENGTH) * factor,
       Math.min(strengthTotals.mythologicalMaster, RADIOACTIVE_MAX_STRENGTH) * factor,
     );
+  }
+
+  // Absolute Unit's +1 Crit Damage per 2 Defense, off the capped Defense above. That Defense doesn't
+  // change with the Dungeon toggle, so every toggle state gets the same amount.
+  if (absoluteUnitSet) {
+    const critDamage = Math.max(0, out.playerDefense) / 2;
+    addFinalStatValue(out, 'crit_damage', critDamage, critDamage, critDamage, `Absolute Unit (${absoluteUnitSet.name})`);
   }
 
   out.dungeonizedBaseStats = {};

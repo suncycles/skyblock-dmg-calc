@@ -1957,6 +1957,38 @@ try {
     }
   });
 
+  // 50m. Wolf Slayer gear, user-confirmed: Shaman Sword's flat 2x against wolves, Pooch Sword's Pack
+  // Mentality as its own 2x with a full Pack or Mastiff set, and Mastiff's Absolute Unit.
+  await check('Wolf Slayer gear bonuses', async () => {
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const gear = (id, category, lore = []) => ({ item: { id, name: id, tier: 'EPIC', category, lore }, modifiers: defaults.emptyModifiers() });
+    const set = (ids, lore) => Object.fromEntries(armorSlots.ARMOR_SLOTS.map((slot, i) => [slot, gear(ids[i], slot.toUpperCase(), i === 0 ? lore : [])]));
+    const collect = (loadout, opts = {}) => damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, ...opts });
+    const byId = (s, id) => s.multiplicative.find((e) => e.id === id);
+
+    const shaman = await collect({ weapon: gear('SHAMAN_SWORD', 'SWORD') });
+    assert.equal(byId(shaman, 'shaman-sword-wolf-damage')?.value, 2);
+    assert.equal(byId(shaman, 'shaman-sword-wolf-damage').conditionLabel, 'Wolves');
+
+    const pooch = gear('POOCH_SWORD', 'SWORD');
+    assert.equal(byId(await collect({ weapon: pooch }), 'pooch-sword-wolf-damage')?.value, 2, "Pooch's own 2x is unchanged");
+    assert.equal(byId(await collect({ weapon: pooch }), 'pooch-sword-pack-mentality'), undefined, 'no set, no Pack Mentality');
+    assert.equal(byId(await collect({ weapon: pooch, ...set(armorSetBonuses.ARMOR_OF_THE_PACK_SET) }), 'pooch-sword-pack-mentality')?.value, 2);
+    assert.equal(byId(await collect({ weapon: pooch, ...set(armorSetBonuses.MASTIFF_SET) }), 'pooch-sword-pack-mentality')?.value, 2);
+    assert.equal(byId(await collect({ weapon: gear('SHAMAN_SWORD', 'SWORD'), ...set(armorSetBonuses.MASTIFF_SET) }), 'pooch-sword-pack-mentality'), undefined, 'Pooch Sword only');
+
+    // God Potion's 66 Defense: +33 Crit Damage. 500 more Defense on the helmet: capped at 300, +150.
+    const bare = await collect({}, { godPotionActive: true });
+    const mastiff = await collect(set(armorSetBonuses.MASTIFF_SET), { godPotionActive: true });
+    assert.equal(mastiff.baseStats.crit_damage - bare.baseStats.crit_damage, 33);
+    const tank = await collect(set(armorSetBonuses.MASTIFF_SET, ['§7Defense: §a+500']), { godPotionActive: true });
+    assert.equal(tank.playerDefense, 300, 'Absolute Unit caps Defense at 300');
+    assert.equal(tank.baseStats.crit_damage - bare.baseStats.crit_damage, 150);
+    const pack = await collect(set(armorSetBonuses.ARMOR_OF_THE_PACK_SET), { godPotionActive: true });
+    assert.equal(pack.baseStats.crit_damage, bare.baseStats.crit_damage, 'live Armor of the Pack has no Absolute Unit');
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the
