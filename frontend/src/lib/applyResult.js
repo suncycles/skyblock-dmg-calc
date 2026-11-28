@@ -157,6 +157,15 @@ const STEPS = {
   setGodPotionMixin: (state, step) => ({ ...state, godPotionMixin: step.value }),
   setHasJellyfishPet: (state, step) => ({ ...state, hasJellyfishPet: !!step.value }),
   setPlayerLevel: (state, step) => ({ ...state, playerStats: { ...state.playerStats, [step.key]: step.value } }),
+  maxCollection: (state, step) => {
+    const target = state.collections?.find((c) => c.id === step.id);
+    if (!target || target.amount >= target.max) return state;
+    return {
+      ...state,
+      collections: state.collections.map((c) => (c.id === step.id ? { ...c, amount: c.max } : c)),
+      maxedCollectionsCount: (state.maxedCollectionsCount || 0) + 1,
+    };
+  },
   setAttributeLevel: (state, step) => ({ ...state, attributes: { ...state.attributes, [step.id]: step.level } }),
   setEssencePerkLevel: (state, step) => ({ ...state, essencePerks: { ...state.essencePerks, [step.key]: step.level } }),
   setForbiddenBlessingLevel: (state, step) => ({ ...state, blessing: { ...(state.blessing || {}), forbiddenBlessingLevel: step.level } }),

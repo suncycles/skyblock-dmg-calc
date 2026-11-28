@@ -551,10 +551,13 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
   const combinedMythologicalBestiaryTiers =
     typeof raw.combinedMythologicalBestiaryTiers === 'number' ? raw.combinedMythologicalBestiaryTiers : 0;
 
-  // "The One" enchant's per-collection scaling input (worker/src/index.js's
-  // computeMaxedCollectionsCount), top-level like combinedMythologicalBestiaryTiers above: the
-  // enchant's own lore bakes in whichever account's count was scraped for the catalog snapshot.
+  // "The One" enchant's per-collection scaling input (worker/src/index.js's listCollections),
+  // top-level like combinedMythologicalBestiaryTiers above: the enchant's own lore bakes in
+  // whichever account's count was scraped for the catalog snapshot. `collections` is the per-
+  // collection list ({id, name, amount, max}) the Optimizer picks the next one to max from, null
+  // with the Collections API off or from a worker that predates it.
   const maxedCollectionsCount = typeof raw.maxedCollectionsCount === 'number' ? raw.maxedCollectionsCount : 0;
+  const collections = Array.isArray(raw.collections) ? raw.collections : null;
 
   // Account-wide upgrades resolved worker-side (player_data.perks.forbidden_blessing and the
   // talisman bag's Master Skull) rather than typed. The Mimic shard is a normal attribute and
@@ -576,6 +579,7 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
     hasJellyfishPet,
     combinedMythologicalBestiaryTiers,
     maxedCollectionsCount,
+    collections,
     blessingInputs,
     essencePerks,
   };

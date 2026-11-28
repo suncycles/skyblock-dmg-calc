@@ -1998,6 +1998,51 @@ try {
     assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
   });
 
+  // 50o. The One: the Optimizer offers maxing the unmaxed collection closest to its final tier, for
+  // free, scored through the full pipeline (a dungeonized necklace's Catacombs boost included), and
+  // applying it marks that collection maxed and counts it.
+  await check('The One offers the nearest collection to max, free', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const theOne = { ultimateEnchantment: { id: 'ULTIMATE_THE_ONE', level: 5 } };
+    const loadoutWith = (necklaceModifiers) => ({
+      // A huge Damage line, so a 0.2 Strength step isn't lost to Final Damage's whole-number rounding.
+      weapon: { item: { id: 'TEST_SWORD', name: 'Test Sword', tier: 'LEGENDARY', category: 'SWORD', lore: ['§7Damage: §c+1000000', '§7Strength: §c+200'] }, modifiers: defaults.emptyModifiers() },
+      necklace: { item: { id: 'TEST_NECKLACE', name: 'Test Necklace', tier: 'LEGENDARY', category: 'NECKLACE', lore: ['§7Strength: §c+25'] }, modifiers: { ...defaults.emptyModifiers(), ...necklaceModifiers } },
+    });
+    const collections = [
+      { id: 'CACTUS', name: 'Cactus', amount: 10, max: 100000 },
+      { id: 'WHEAT', name: 'Wheat', amount: 90000, max: 100000 },
+      { id: 'OAK_LOG', name: 'Oak Log', amount: 50000, max: 30000 },
+    ];
+    const build = { playerStats: { catacombsLevel: 50 }, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], maxedCollectionsCount: 50, collections };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const slayer = optimizer.getModeConfig('slayer');
+
+    const [row] = await optimizer.evaluateCollectionCandidate(loadoutWith(theOne), EMPTY_ITEM_DATA, build, slayer, mob);
+    assert.equal(row.label, 'Max Wheat Collection', 'the closest unmaxed one, never a maxed one');
+    assert.equal(row.slot, 'necklace');
+    assert.deepEqual(row.apply, [{ type: 'maxCollection', id: 'WHEAT' }]);
+    assert.equal(pricing.lookupCandidateCost(row, { costs: {} }), 0, 'free, not unpriced');
+    assert.deepEqual(await optimizer.evaluateCollectionCandidate(loadoutWith({}), EMPTY_ITEM_DATA, build, slayer, mob), [], 'no The One, no row');
+    assert.deepEqual(await optimizer.evaluateCollectionCandidate(loadoutWith(theOne), EMPTY_ITEM_DATA, { ...build, collections: null }, slayer, mob), [], 'needs an import');
+
+    const dungeon = optimizer.getModeConfig('dungeon_healer_tank');
+    const gain = async (dungeonized) => {
+      const loadout = loadoutWith({ ...theOne, dungeonized });
+      const [r] = await optimizer.evaluateCollectionCandidate(loadout, EMPTY_ITEM_DATA, build, dungeon, mob);
+      return r.value - (await optimizer.computeModeScore(loadout, EMPTY_ITEM_DATA, build, dungeon, mob)).value;
+    };
+    const plainGain = await gain(false);
+    assert.ok(plainGain > 0 && (await gain(true)) > plainGain * 1.5, "a dungeonized necklace's Catacombs boost scales The One's next collection too");
+
+    const before = { loadout: {}, playerStats: {}, attributes: {}, essencePerks: {}, blessing: null, collections, maxedCollectionsCount: 50 };
+    const after = applyResult.applyResultToState(before, row, {});
+    assert.equal(after.maxedCollectionsCount, 51);
+    assert.equal(after.collections.find((c) => c.id === 'WHEAT').amount, 100000);
+    assert.equal(applyResult.applyResultToState(after, row, {}), after, 'an already maxed collection is not counted twice');
+    assert.equal(before.collections[1].amount, 90000, 'apply stays pure');
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the

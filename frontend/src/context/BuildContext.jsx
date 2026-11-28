@@ -72,6 +72,7 @@ const EDIT_ALL_EQUIPMENT_KEY = 'hexEditAllEquipment';
 const BESTIARY_MAXED_MOBS_KEY = 'hexBestiaryMaxedMobs';
 const COMBINED_MYTHOLOGICAL_BESTIARY_TIERS_KEY = 'hexCombinedMythologicalBestiaryTiers';
 const MAXED_COLLECTIONS_COUNT_KEY = 'hexMaxedCollectionsCount';
+const COLLECTIONS_KEY = 'hexCollections';
 const IMPORTED_WEAPONS_KEY = 'hexImportedWeapons';
 
 export const MAX_SWARM_MOBS = 10;
@@ -274,12 +275,25 @@ function loadInitialCombinedMythologicalBestiaryTiers() {
 }
 
 // "The One" enchant's per-collection scaling input (worker/src/index.js's
-// computeMaxedCollectionsCount), independent of any one owned item, so the Optimizer can evaluate
+// listCollections), independent of any one owned item, so the Optimizer can evaluate
 // applying or levelling The One on a Necklace that doesn't carry it yet.
 function loadInitialMaxedCollectionsCount() {
   const stored = localStorage.getItem(MAXED_COLLECTIONS_COUNT_KEY);
   const parsed = stored != null ? Number(stored) : 0;
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+}
+
+// Every collection on the imported account as {id, name, amount, max} (worker/src/index.js's
+// listCollections), so the Optimizer can name the next one to max for The One. null until an
+// import that has it; import-only, with no manual editing UI.
+function loadInitialCollections() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || 'null');
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    console.error('Failed to parse saved collections:', err);
+    return null;
+  }
 }
 
 // The Optimizer's max coin budget (0 = unlimited). Priced candidates above it are filtered out of
@@ -565,6 +579,7 @@ export function BuildProvider({ children }) {
     loadInitialCombinedMythologicalBestiaryTiers,
   );
   const [maxedCollectionsCount, setMaxedCollectionsCountState] = useState(loadInitialMaxedCollectionsCount);
+  const [collections, setCollectionsState] = useState(loadInitialCollections);
   const [maxBudget, setMaxBudgetState] = useState(loadInitialMaxBudget);
 
   const setMobHpPercent = useCallback((value) => {
@@ -1155,6 +1170,24 @@ export function BuildProvider({ children }) {
     setMaxedCollectionsCountState(next);
     localStorage.setItem(MAXED_COLLECTIONS_COUNT_KEY, String(next));
   }, []);
+
+  // Same full-replacement treatment; null (Collections API off) clears it.
+  const importHypixelCollections = useCallback((list) => {
+    const next = Array.isArray(list) ? list : null;
+    setCollectionsState(next);
+    localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(next));
+  }, []);
+
+  // The Optimizer's "Max X Collection": marks it maxed and counts it toward The One.
+  const setCollectionMaxed = useCallback(
+    (id) => {
+      const target = collections?.find((c) => c.id === id);
+      if (!target || target.amount >= target.max) return;
+      importHypixelCollections(collections.map((c) => (c.id === id ? { ...c, amount: c.max } : c)));
+      importHypixelMaxedCollectionsCount(maxedCollectionsCount + 1);
+    },
+    [collections, maxedCollectionsCount, importHypixelCollections, importHypixelMaxedCollectionsCount],
+  );
 
   // Fully unequips a slot, dropping its key from the loadout entirely.
   const removeSlot = useCallback((slot) => {
@@ -1761,6 +1794,7 @@ export function BuildProvider({ children }) {
         bestiaryMaxedMobs,
         combinedMythologicalBestiaryTiers,
         maxedCollectionsCount,
+        collections,
         blessing,
         debuffs,
         buffs,
@@ -1789,6 +1823,8 @@ export function BuildProvider({ children }) {
         importHypixelMaxedCollectionsCount,
         // The same clamp-and-save, for the Player Levels page's manual field.
         setMaxedCollectionsCount: importHypixelMaxedCollectionsCount,
+        importHypixelCollections,
+        setCollectionMaxed,
         importHypixelWeaponList,
         equipImportedWeapon,
         removeSlot,

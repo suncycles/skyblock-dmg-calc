@@ -52,7 +52,7 @@ const NEU_LEVELING_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/Not
 const HYPIXEL_SKILLS_URL = "https://api.hypixel.net/v2/resources/skyblock/skills";
 // Real per-mob Bestiary tier-cap/kill-threshold data, for computeBestiaryMaxedMobs below.
 const NEU_BESTIARY_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json";
-// Per-collection max-tier thresholds for computeMaxedCollectionsCount, which feeds "The One"'s
+// Per-collection max-tier thresholds for listCollections, which feeds "The One"'s
 // per-maxed-collection bonus. NEU-REPO has no equivalent file.
 const HYPIXEL_COLLECTIONS_URL = "https://api.hypixel.net/v2/resources/skyblock/collections";
 // Kuudra armor tier-up ("prestige") recipes from Hypixel's item resource: the next tier's id and the
@@ -1102,23 +1102,22 @@ function computeBestiaryMaxedMobs(bestiary, kills) {
   return maxed;
 }
 
-// Count of collections the account has taken to the final tier, which "The One" scales with.
-// `collectionsResource` is Hypixel's collections resource (max-tier amountRequired per item);
-// `playerCollections` is member.collection, a flat {itemId: totalAmount} map, null when the account
-// has that API setting off. A collection is maxed once its total reaches the last tier's requirement.
-function computeMaxedCollectionsCount(collectionsResource, playerCollections) {
+// Every collection with the account's total and its final tier's requirement: "The One" scales with
+// how many are maxed, and the Optimizer names which one to max next. `collectionsResource` is
+// Hypixel's collections resource (max-tier amountRequired per item); `playerCollections` is
+// member.collection, a flat {itemId: totalAmount} map, null when the account has that API setting
+// off. A collection is maxed once its total reaches the last tier's requirement.
+function listCollections(collectionsResource, playerCollections) {
   if (!playerCollections) return null;
-  const categories = collectionsResource?.collections || {};
-  let count = 0;
-  for (const category of Object.values(categories)) {
-    for (const [itemId, meta] of Object.entries(category.items || {})) {
+  const list = [];
+  for (const category of Object.values(collectionsResource?.collections || {})) {
+    for (const [id, meta] of Object.entries(category.items || {})) {
       const tiers = meta.tiers || [];
       if (tiers.length === 0) continue;
-      const maxAmount = tiers[tiers.length - 1].amountRequired;
-      if ((playerCollections[itemId] || 0) >= maxAmount) count++;
+      list.push({ id, name: meta.name || id, amount: playerCollections[id] || 0, max: tiers[tiers.length - 1].amountRequired });
     }
   }
-  return count;
+  return list;
 }
 
 // Daedalus Blade's "Combined Mythological Bestiary Tiers" (frontend/src/lib/specialWeapons.js, kind
@@ -1663,9 +1662,10 @@ async function handleHypixelImport(url, env) {
     const bestiaryMaxedMobs = computeBestiaryMaxedMobs(bestiary, member.bestiary?.kills);
     // Daedalus Blade's Bestiary-Tiers ability input - see computeCombinedMythologicalBestiaryTiers.
     const combinedMythologicalBestiaryTiers = computeCombinedMythologicalBestiaryTiers(bestiary, member.bestiary?.kills);
-    // "The One" enchant's per-collection scaling input - see computeMaxedCollectionsCount. null
-    // rather than 0 when the account has the Collections API off, as with goldCollection and bank.
-    const maxedCollectionsCount = computeMaxedCollectionsCount(collectionsResource, member.collection);
+    // "The One" enchant's per-collection scaling input - see listCollections. null rather than 0
+    // when the account has the Collections API off, as with goldCollection and bank.
+    const collections = listCollections(collectionsResource, member.collection);
+    const maxedCollectionsCount = collections ? collections.filter((c) => c.amount >= c.max).length : null;
 
     return jsonResponse({
       profile: { profile_id: profile.profile_id, cute_name: profile.cute_name },
@@ -1693,6 +1693,7 @@ async function handleHypixelImport(url, env) {
       bestiaryMaxedMobs,
       combinedMythologicalBestiaryTiers,
       maxedCollectionsCount,
+      collections,
     });
   } catch (err) {
     console.error("handleHypixelImport: import failed:", err);

@@ -2325,6 +2325,19 @@ async function evaluateSkillLevelCandidates(loadout, itemData, build, modeConfig
   return results;
 }
 
+// "The One" grows with every maxed collection and each counts the same, so only the unmaxed one
+// closest to its final tier is offered. Scored through the full pipeline, so the enchant's level,
+// a dungeonized piece's Catacombs boost and any doubling of the piece's stats all carry through.
+// Needs the per-collection list from a Hypixel import.
+export async function evaluateCollectionCandidate(loadout, itemData, build, modeConfig, mob) {
+  const slot = Object.keys(loadout).find((s) => loadout[s]?.modifiers?.ultimateEnchantment?.id?.toLowerCase() === 'ultimate_the_one');
+  const next = slot && (build.collections || []).filter((c) => c.amount < c.max).sort((a, b) => b.amount / b.max - a.amount / a.max)[0];
+  if (!next) return [];
+  const candidateBuild = { ...build, maxedCollectionsCount: (build.maxedCollectionsCount || 0) + 1 };
+  const { value, perHit } = await computeModeScore(loadout, itemData, candidateBuild, modeConfig, mob);
+  return [{ category: 'Collection', slot, label: `Max ${next.name} Collection`, value, perHit, apply: [{ type: 'maxCollection', id: next.id }] }];
+}
+
 // Every damage-relevant Attribute with a display name (lib/attributes.js).
 const ALL_ATTRIBUTES = [
   ...RULER_ATTRIBUTES,
@@ -2455,6 +2468,7 @@ export const OPTIMIZER_BUILD_KEYS = [
   'bestiaryMaxedMobs',
   'combinedMythologicalBestiaryTiers',
   'maxedCollectionsCount',
+  'collections',
   'useMasterMode',
   'blessing',
   'essencePerks',
@@ -2547,6 +2561,7 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     evaluateAttributeCandidates(loadout, itemData, build, modeConfig, mob),
     evaluateEssencePerkCandidates(loadout, itemData, build, modeConfig, mob),
     evaluateSkillLevelCandidates(loadout, itemData, build, modeConfig, mob),
+    evaluateCollectionCandidate(loadout, itemData, build, modeConfig, mob),
     evaluateVialOfVenomCandidate(loadout, itemData, build, modeConfig, mob),
     evaluatePotionCandidates(loadout, itemData, build, modeConfig, mob, baselineValue, baselinePerHit),
   ]);
@@ -2674,6 +2689,9 @@ export function applyOptimizerResult(build, result) {
         break;
       case 'setPlayerLevel':
         build.setPlayerLevel(step.key, step.value);
+        break;
+      case 'maxCollection':
+        build.setCollectionMaxed(step.id);
         break;
       case 'setEssencePerkLevel':
         build.setEssencePerkLevel(step.key, step.level);

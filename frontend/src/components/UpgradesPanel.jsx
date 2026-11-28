@@ -63,6 +63,7 @@ const CATEGORY_COLORS = {
   'Full Set': '#fb7185',
   Attribute: '#c084fc',
   Consumable: '#a3e635',
+  Collection: '#bef264',
 };
 
 // Reaching 82% Bonus Attack Speed is Slayer's highest priority, shown as context here rather than
@@ -93,6 +94,7 @@ const SMART_CATEGORY_WEIGHTS = {
   'Power Stone': 1,
   Attribute: 1,
   Skill: 1,
+  Collection: 1,
   Potion: 1,
   Consumable: 1,
   'Potato Books': 1,

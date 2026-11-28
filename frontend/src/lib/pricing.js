@@ -277,6 +277,7 @@ export function lookupCandidateCost(result, itemData) {
     // Time, not coins. A real 0 rather than null, so it reads as free rather than unpriced - see
     // withCost, which only treats a numeric cost as real.
     case 'Skill':
+    case 'Collection':
       return 0;
     // Drinking is free (a consumable already in the inventory); the Jellyfish is a real pet
     // purchase, priced as the level-100 Legendary petCosts holds.

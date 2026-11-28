@@ -151,6 +151,7 @@ export default function HypixelImport() {
     importHypixelBestiaryMaxedMobs,
     importHypixelCombinedMythologicalBestiaryTiers,
     importHypixelMaxedCollectionsCount,
+    importHypixelCollections,
     setHasJellyfishPet,
     importHypixelWeaponList,
     setGodPotionActive,
@@ -244,6 +245,7 @@ export default function HypixelImport() {
       bestiaryMaxedMobs,
       combinedMythologicalBestiaryTiers,
       maxedCollectionsCount,
+      collections,
       blessingInputs,
       essencePerks,
       hasJellyfishPet,
@@ -278,6 +280,7 @@ export default function HypixelImport() {
     importHypixelBestiaryMaxedMobs(bestiaryMaxedMobs);
     importHypixelCombinedMythologicalBestiaryTiers(combinedMythologicalBestiaryTiers);
     importHypixelMaxedCollectionsCount(maxedCollectionsCount);
+    importHypixelCollections(collections);
     setHasJellyfishPet(hasJellyfishPet);
     // A fresh import turns God Potion on. Picking a Catacombs target mob still turns it back off -
     // see BuildContext's toggleTargetMob.
