@@ -2143,6 +2143,22 @@ try {
     assert.ok(refreshed.weapon.item.lore.includes('§7Damage: §c+180'), 'a saved Pooch Sword picks up the alpha stats');
     assert.equal(alpha.refreshAlphaChangedItems(refreshed, on), refreshed, 'no change, same loadout');
     assert.ok(alpha.refreshAlphaChangedItems(refreshed, catalog).weapon.item.lore.includes('§7Damage: §c+160'), 'and drops them when the switch is off');
+
+    // The One's next maxed collection is doubled with the rest of the necklace against a Slayer Boss.
+    const theOneLoadout = {
+      // A huge Damage line, so a 0.2 Strength step isn't lost to Final Damage's whole-number rounding.
+      weapon: gear(item('TEST_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+1000000'])),
+      necklace: { ...loadout.necklace },
+    };
+    const collectionGain = async (target) => {
+      const b = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], maxedCollectionsCount: 50, collections: [{ id: 'WHEAT', name: 'Wheat', amount: 1, max: 2 }] };
+      const cfg = optimizer.getModeConfig('slayer');
+      const [r] = await optimizer.evaluateCollectionCandidate(theOneLoadout, ALPHA_ON, b, cfg, target);
+      return r.value - (await optimizer.computeModeScore(theOneLoadout, ALPHA_ON, b, cfg, target)).value;
+    };
+    const bossGain = await collectionGain({ name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+    const mobGain = await collectionGain({ name: 'Test Dummy', types: ['Undead'] });
+    assert.ok(mobGain > 0 && near(bossGain / mobGain, 2, 0.01), `Max Collection is worth 2x against a Slayer Boss with Vengeful Monarch, got ${bossGain} vs ${mobGain}`);
   });
 
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
