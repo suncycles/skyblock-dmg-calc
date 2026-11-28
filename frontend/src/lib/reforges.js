@@ -15,6 +15,12 @@ const ANCIENT_REFORGE_NAME = 'Ancient';
 // correct) PLUS a separate "Withered Bonus" of +1 Strength/Catacombs level, stacked on top.
 const WITHERED_REFORGE_NAME = 'Withered';
 
+// Coldfused (Entropy Suppressor, Blaze daggers): its "While a Wisp Pet is active" bonus now applies
+// unconditionally (user-confirmed), on top of the per-rarity table. NEU-REPO's text still carries
+// the old condition, so the numbers live here.
+export const COLDFUSED_REFORGE_NAME = 'Coldfused';
+export const COLDFUSED_BONUS = { strength: 75, crit_damage: 55 };
+
 // Fabled (Dragon Claw stone, any Sword): "Critical hits have a chance to deal up to +15% extra damage," fixed at every rarity.
 export const FABLED_REFORGE_NAME = 'Fabled';
 export const FABLED_CRIT_BONUS_MAX_PERCENT = 15;
@@ -45,6 +51,7 @@ export function applyFabledToLore(lore, reforgeName) {
 const SUSPICIOUS_REFORGE_NAME = 'Suspicious';
 
 export function fixReforgeStoneLore(reforgeName, reforge, lore) {
+  if (reforgeName === COLDFUSED_REFORGE_NAME) return lore.filter((l) => !l.includes('While a Wisp Pet is active'));
   if (reforgeName !== SUSPICIOUS_REFORGE_NAME) return lore;
   const start = lore.findIndex((l) => l.includes('Suspicious Bonus'));
   const end = lore.findIndex((l, i) => start !== -1 && i > start && l.includes('base stats'));
@@ -82,6 +89,10 @@ export function computeReforgeStatBonus(reforgeName, reforge, itemTier, catacomb
   if (reforgeName === WITHERED_REFORGE_NAME) {
     const witheredBonus = computeWitheredReforgeStrength(catacombsLevel);
     if (witheredBonus > 0) bonus.strength = (bonus.strength || 0) + witheredBonus;
+  }
+
+  if (reforgeName === COLDFUSED_REFORGE_NAME) {
+    for (const [stat, value] of Object.entries(COLDFUSED_BONUS)) bonus[stat] = (bonus[stat] || 0) + value;
   }
 
   // Loving's bundled reforgeStats table lists a flat "+5 Ability Damage" stat, but that's really

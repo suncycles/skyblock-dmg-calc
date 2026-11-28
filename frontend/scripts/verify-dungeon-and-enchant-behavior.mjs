@@ -1989,6 +1989,15 @@ try {
     assert.equal(pack.baseStats.crit_damage, bare.baseStats.crit_damage, 'live Armor of the Pack has no Absolute Unit');
   });
 
+  // 50n. Coldfused's Wisp bonus (+75 Strength, +55 Crit Damage) applies with no Wisp pet, on top of
+  // its per-rarity stats (user-confirmed).
+  await check('Coldfused grants its Wisp bonus unconditionally', async () => {
+    const reforges = await server.ssrLoadModule('/src/lib/reforges.js');
+    const stone = { requiredRarities: ['LEGENDARY'], reforgeStats: { LEGENDARY: { strength: 45, crit_damage: 60, magic_find: 2 } } };
+    assert.deepEqual(reforges.computeReforgeStatBonus('Coldfused', stone, 'LEGENDARY', 0), { strength: 120, crit_damage: 115, magic_find: 2 });
+    assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the
