@@ -20,6 +20,7 @@ import { MOB_TYPES } from '../lib/mobTypes';
 import { resolveStartingHp } from '../lib/mobHp';
 import { round1, round3Sig, formatCoinsPerPercent, formatCoinsShort } from '../lib/damageFormat';
 import { getItemCornerBadge } from '../lib/itemCornerBadge';
+import { ALPHA_ONLY_IDS } from '../lib/alphaSvenT5';
 import { ENCHANTED_BOOK_ICON, getGemstoneIcon } from '../lib/icons';
 import NumberInput from './NumberInput';
 import WeaponIcon from './WeaponIcon';
@@ -215,9 +216,12 @@ function UpgradeRow({ result, onSwapIn, onSkip, baselineValue, showPercent, show
           <span className="text-[12px] text-white truncate">{result.label}</span>
           <span className="text-[10px] text-white/65">
             {/* Three states, worded apart: a price, a confirmed "costs nothing", and no price data
-                at all, since a bare "Cost: ?" reads as a bug rather than as unpriced. */}
+                at all, since a bare "Cost: ?" reads as a bug rather than as unpriced. An alpha-only
+                item has no market yet, so its missing price reads as pending. */}
             {typeof result.cost !== 'number' || !Number.isFinite(result.cost)
-              ? 'Cost: unpriced'
+              ? ALPHA_ONLY_IDS.has(result.itemId) && result.apply?.some((step) => step.type === 'selectItem')
+                ? 'Cost: pending'
+                : 'Cost: unpriced'
               : result.cost === 0
                 ? 'Cost: free'
                 : `Cost: ${formatCoinsShort(result.cost)}${coinsPerPercent ? ` · ${coinsPerPercent}/%` : ''}`}

@@ -2095,11 +2095,19 @@ try {
       ...wolfhound,
       weapon: gear(item('POOCH_SWORD', 'SWORD', 'LEGENDARY', [])),
       cloak: gear(item('ANNIHILATION_CLOAK', 'CLOAK', 'LEGENDARY', [])),
-      gloves: gear(item('VENGEFUL_MONARCH_GLOVES', 'GLOVES', 'LEGENDARY', ['§7Strength: §c+25'])),
+      necklace: {
+        item: item('VENGEFUL_MONARCH_NECKLACE', 'NECKLACE', 'LEGENDARY', ['§7Strength: §c+25']),
+        modifiers: { ...defaults.emptyModifiers(), ultimateEnchantment: { id: 'ULTIMATE_THE_ONE', level: 5 } },
+      },
     };
+    assert.equal(find('equipment', 'VENGEFUL_MONARCH_NECKLACE')?.category, 'NECKLACE', 'Vengeful Monarch is a Necklace');
+    assert.ok(
+      ['VENGEFUL_MONARCH_NECKLACE', 'STARRED_ANNIHILATION_CLOAK'].every((id) => alpha.ALPHA_ONLY_IDS.has(id)) && !alpha.ALPHA_ONLY_IDS.has('ANNIHILATION_CLOAK'),
+      'alpha-only items read as cost pending, reworked live items keep their price',
+    );
     const ALPHA_ON = { ...EMPTY_ITEM_DATA, alphaChanges: true };
-    const live = await damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, godPotionActive: true });
-    const pre = await damageSources.collectDamageSources(loadout, ALPHA_ON, { attributes: {}, godPotionActive: true });
+    const live = await damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, godPotionActive: true, maxedCollectionsCount: 50 });
+    const pre = await damageSources.collectDamageSources(loadout, ALPHA_ON, { attributes: {}, godPotionActive: true, maxedCollectionsCount: 50 });
     const ids = (s) => s.multiplicative.map((e) => e.id);
     assert.ok(!ids(live).includes('pooch-sword-pack-mentality') && !ids(live).includes('annihilation-cloak-slayer-damage') && !live.slayerBossStats, 'live rules unchanged');
     assert.equal(pre.multiplicative.find((e) => e.id === 'pooch-sword-pack-mentality')?.value, 2);
@@ -2109,7 +2117,8 @@ try {
     assert.ok(near(pre.baseStats.crit_damage - live.baseStats.crit_damage, 33));
     const boss = finalDamage.selectBaseStats(pre, false, false, { name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
     const mob = finalDamage.selectBaseStats(pre, false, false, { name: 'Zombie', types: ['Undead'] });
-    assert.equal(boss.strength - mob.strength, 25, "Vengeful Monarch Gloves double the piece's stats against a Slayer Boss");
+    // 25 Strength plus The One V's 0.2 per maxed collection (50 here, +10), doubled.
+    assert.equal(boss.strength - mob.strength, 35, "Vengeful Monarch doubles the piece's stats, The One's included, against a Slayer Boss");
 
     for (const [id, value] of [['SHAMAN_SWORD', 2], ['EDIBLE_MACE', 1.5]]) {
       const s = await damageSources.collectDamageSources({ weapon: gear(item(id, 'SWORD', 'EPIC', [])) }, ALPHA_ON, { attributes: {} });

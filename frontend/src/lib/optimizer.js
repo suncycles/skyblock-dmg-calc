@@ -224,14 +224,22 @@ const SLAYER_ARMOR_PROGRESSION = {
 
 // Equipment: Ender 4-piece -> Molten 4-piece, then a per-slot branch. David's Cloak's Strength is a
 // manual Special value, defaulted to its max (50, MYTHIC) so the candidate compares at best case.
+// Sven T5 alpha (lib/alphaSvenT5.js): Vengeful Monarch Necklace joins the necklace endcap and each
+// Fragged piece tops its chain; like the weapon chains, both only resolve with the alpha catalog.
 const SLAYER_EQUIPMENT_PROGRESSION = {
-  necklace: [[{ id: 'ENDER_NECKLACE' }], [{ id: 'MOLTEN_NECKLACE' }], [{ id: 'RIFT_NECKLACE_OUTSIDE' }]],
+  necklace: [
+    [{ id: 'ENDER_NECKLACE' }],
+    [{ id: 'MOLTEN_NECKLACE' }],
+    [{ id: 'RIFT_NECKLACE_OUTSIDE' }, { id: 'VENGEFUL_MONARCH_NECKLACE' }],
+    [{ id: 'STARRED_VENGEFUL_MONARCH_NECKLACE' }],
+  ],
   cloak: [
     [{ id: 'ENDER_CLOAK' }],
     [{ id: 'MOLTEN_CLOAK' }],
     [{ id: 'DAVIDS_CLOAK', special: 50, rarityOverride: 'MYTHIC' }, { id: 'ANNIHILATION_CLOAK' }],
+    [{ id: 'STARRED_ANNIHILATION_CLOAK' }],
   ],
-  belt: [[{ id: 'ENDER_BELT' }], [{ id: 'MOLTEN_BELT' }], [{ id: 'THE_PRIMORDIAL' }]],
+  belt: [[{ id: 'ENDER_BELT' }], [{ id: 'MOLTEN_BELT' }], [{ id: 'THE_PRIMORDIAL' }], [{ id: 'STARRED_THE_PRIMORDIAL' }]],
   gloves: [
     [{ id: 'ENDER_GAUNTLET' }],
     [{ id: 'MOLTEN_BRACELET' }, { id: 'SOULWEAVER_GLOVES' }],

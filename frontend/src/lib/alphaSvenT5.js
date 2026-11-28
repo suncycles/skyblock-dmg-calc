@@ -73,6 +73,10 @@ export function refreshAlphaChangedItems(loadout, itemData) {
 // Fragged id -> base id. Fragged gear keeps its base item's abilities and set bonuses word for word.
 export const FRAGGED_BASE_IDS = Object.fromEntries(ALPHA.fragged.map((f) => [f.id, f.base]));
 
+// Items only the alpha has, so no market price exists yet: the Upgrades panel shows their cost as
+// pending rather than unpriced.
+export const ALPHA_ONLY_IDS = new Set([...ALPHA.added.map((item) => item.id), ...Object.keys(FRAGGED_BASE_IDS)]);
+
 // The damage pipeline reads Fragged gear under its base id, so every id-keyed rule (Terminator's
 // Crit Chance split, Final Destination's set bonus, Sting's Arthropod damage) carries over, while
 // its stats still come from its own lore.
@@ -113,8 +117,9 @@ export const ALPHA_ABSOLUTE_UNIT_SETS = [
   { name: 'Wolfhound Armor', ids: WOLFHOUND_SET, defenseCap: 400 },
 ];
 
-// Vengeful Monarch Gloves: every stat on the piece is doubled while fighting a Slayer Boss.
-export const VENGEFUL_GLOVES_ID = 'VENGEFUL_MONARCH_GLOVES';
+// Vengeful Monarch Necklace (gloves in the first alpha capture, user-confirmed): every stat on the
+// piece is doubled while fighting a Slayer Boss, The One's Strength included.
+export const VENGEFUL_MONARCH_ID = 'VENGEFUL_MONARCH_NECKLACE';
 
 // Edible Mace's rework: "+5 Damage to this weapon per Wolf Slayer level you have."
 export const ALPHA_WOLF_SLAYER_DAMAGE_PER_LEVEL = { EDIBLE_MACE: 5 };

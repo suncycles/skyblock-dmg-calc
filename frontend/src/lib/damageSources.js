@@ -109,7 +109,7 @@ import {
   ALPHA_WOLF_DAMAGE_MULTIPLIERS,
   ALPHA_PACK_MENTALITY_SETS,
   ALPHA_ABSOLUTE_UNIT_SETS,
-  VENGEFUL_GLOVES_ID,
+  VENGEFUL_MONARCH_ID,
 } from './alphaSvenT5';
 import { ENCHANT_ID_MOB_TYPES } from './mobTypes';
 import {
@@ -681,10 +681,11 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
     });
     // Armor only: equipment and accessories carry Defense too.
     if (ARMOR_SLOTS.includes(slot)) out.armorDefense += totals.defense?.nonDungeonStarred || 0;
-    // Vengeful Monarch Gloves (Sven T5 alpha) double every stat on the piece against a Slayer Boss
-    // (user-confirmed: reforge and gemstones too). finalDamage.js's selectBaseStats adds this second
-    // copy once the target is known, as it does Final Destination's Ender-only stats.
-    if (itemData.alphaChanges && equipped.item.id === VENGEFUL_GLOVES_ID) {
+    // Vengeful Monarch Necklace (Sven T5 alpha) doubles every stat on the piece against a Slayer Boss
+    // (user-confirmed: reforge, gemstones and enchants like The One too). finalDamage.js's
+    // selectBaseStats adds this second copy once the target is known, as it does Final
+    // Destination's Ender-only stats.
+    if (itemData.alphaChanges && equipped.item.id === VENGEFUL_MONARCH_ID) {
       out.slayerBossStats = { normal: {}, dungeonized: {}, master: {} };
       for (const statKey of TRACKED_STATS) {
         out.slayerBossStats.normal[statKey] = totals[statKey].nonDungeonStarred;

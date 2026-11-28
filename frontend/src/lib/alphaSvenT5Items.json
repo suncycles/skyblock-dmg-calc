@@ -427,10 +427,10 @@
    "gemstoneSlotsFrom": "MASTIFF_BOOTS"
   },
   {
-   "id": "VENGEFUL_MONARCH_GLOVES",
+   "id": "VENGEFUL_MONARCH_NECKLACE",
    "list": "equipment",
-   "name": "Vengeful Monarch Gloves",
-   "category": "GLOVES",
+   "name": "Vengeful Monarch Necklace",
+   "category": "NECKLACE",
    "material": "SKULL",
    "tier": "LEGENDARY",
    "lore": [
@@ -449,7 +449,7 @@
     "",
     "\u00a78This item can be reforged!",
     "\u00a74\u2620 \u00a7cRequires \u00a75Wolf Slayer 8\u00a7c.",
-    "\u00a76\u00a7lLEGENDARY GLOVES"
+    "\u00a76\u00a7lLEGENDARY NECKLACE"
    ],
    "gemstoneSlotsFrom": null
   }
@@ -1123,9 +1123,9 @@
    ]
   },
   {
-   "id": "STARRED_VENGEFUL_MONARCH_GLOVES",
-   "base": "VENGEFUL_MONARCH_GLOVES",
-   "name": "\ue068 Vengeful Monarch Gloves",
+   "id": "STARRED_VENGEFUL_MONARCH_NECKLACE",
+   "base": "VENGEFUL_MONARCH_NECKLACE",
+   "name": "\ue068 Vengeful Monarch Necklace",
    "lore": [
     "\u00a77Strength: \u00a7c+30",
     "\u00a77Crit Damage: \u00a79+15%",
@@ -1142,7 +1142,7 @@
     "",
     "\u00a78This item can be reforged!",
     "\u00a74\u2620 \u00a7cRequires \u00a75Wolf Slayer 8\u00a7c.",
-    "\u00a76\u00a7lLEGENDARY GLOVES"
+    "\u00a76\u00a7lLEGENDARY NECKLACE"
    ]
   },
   {
