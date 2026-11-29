@@ -1652,8 +1652,9 @@ async function handleHypixelImport(url, env) {
     };
 
     // Golden Dragon's Legendary Treasure and Shining Scales perks need the co-op bank balance
-    // (profile-level, shared by every member) and this player's own Gold Ingot collection. Either is
-    // null when the account has the Banking or Collections API setting turned off.
+    // (profile-level, shared by every member) and this player's own Gold Ingot collection. Shining
+    // Scales reads your own Gold, not the co-op total (user-confirmed 2026-11-28). Either is null
+    // when the account has the Banking or Collections API setting turned off.
     const bank = typeof profile.banking?.balance === "number" ? profile.banking.balance : null;
     const goldCollection = typeof member.collection?.GOLD_INGOT === "number" ? member.collection.GOLD_INGOT : null;
 

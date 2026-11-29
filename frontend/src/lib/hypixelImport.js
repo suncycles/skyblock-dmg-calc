@@ -558,6 +558,12 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
   // with the Collections API off or from a worker that predates it.
   const maxedCollectionsCount = typeof raw.maxedCollectionsCount === 'number' ? raw.maxedCollectionsCount : 0;
   const collections = Array.isArray(raw.collections) ? raw.collections : null;
+  // Golden Dragon's inputs, kept with the account (not just on an imported pet) so a Golden Dragon
+  // picked later uses them; null where the Banking/Collections API is off.
+  const goldenDragonInputs = {
+    bankCoins: typeof raw.bank === 'number' ? raw.bank : null,
+    goldCollection: typeof raw.goldCollection === 'number' ? raw.goldCollection : null,
+  };
 
   // Account-wide upgrades resolved worker-side (player_data.perks.forbidden_blessing and the
   // talisman bag's Master Skull) rather than typed. The Mimic shard is a normal attribute and
@@ -580,6 +586,7 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
     combinedMythologicalBestiaryTiers,
     maxedCollectionsCount,
     collections,
+    goldenDragonInputs,
     blessingInputs,
     essencePerks,
   };

@@ -73,6 +73,7 @@ const BESTIARY_MAXED_MOBS_KEY = 'hexBestiaryMaxedMobs';
 const COMBINED_MYTHOLOGICAL_BESTIARY_TIERS_KEY = 'hexCombinedMythologicalBestiaryTiers';
 const MAXED_COLLECTIONS_COUNT_KEY = 'hexMaxedCollectionsCount';
 const COLLECTIONS_KEY = 'hexCollections';
+const GOLDEN_DRAGON_INPUTS_KEY = 'hexGoldenDragonInputs';
 const IMPORTED_WEAPONS_KEY = 'hexImportedWeapons';
 
 export const MAX_SWARM_MOBS = 10;
@@ -292,6 +293,19 @@ function loadInitialCollections() {
     return Array.isArray(parsed) ? parsed : null;
   } catch (err) {
     console.error('Failed to parse saved collections:', err);
+    return null;
+  }
+}
+
+// The last import's co-op bank balance and Gold Ingot collection, {bankCoins, goldCollection} with
+// null for whatever the API hid. Kept with the account rather than only on the imported pet, so a
+// Golden Dragon picked later (or offered by the Optimizer) uses them too.
+function loadInitialGoldenDragonInputs() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(GOLDEN_DRAGON_INPUTS_KEY) || 'null');
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (err) {
+    console.error('Failed to parse saved Golden Dragon inputs:', err);
     return null;
   }
 }
@@ -580,6 +594,7 @@ export function BuildProvider({ children }) {
   );
   const [maxedCollectionsCount, setMaxedCollectionsCountState] = useState(loadInitialMaxedCollectionsCount);
   const [collections, setCollectionsState] = useState(loadInitialCollections);
+  const [goldenDragonInputs, setGoldenDragonInputsState] = useState(loadInitialGoldenDragonInputs);
   const [maxBudget, setMaxBudgetState] = useState(loadInitialMaxBudget);
 
   const setMobHpPercent = useCallback((value) => {
@@ -1070,13 +1085,13 @@ export function BuildProvider({ children }) {
         const stashedEntry = stashedRaw ? (stashedRaw.modifiers ? stashedRaw : { modifiers: stashedRaw, category: null }) : null;
         const next = {
           ...prev,
-          [slot]: buildSlotEntry({ slot, item, prevEntry: prev[slot], stashedEntry, itemData }),
+          [slot]: buildSlotEntry({ slot, item, prevEntry: prev[slot], stashedEntry, itemData, goldenDragonInputs }),
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         return next;
       });
     },
-    [itemData],
+    [itemData, goldenDragonInputs],
   );
 
   // Merges a Hypixel-import gear patch (see lib/hypixelImport.js) into the current loadout -
@@ -1169,6 +1184,13 @@ export function BuildProvider({ children }) {
     const next = Number.isFinite(value) ? Math.max(0, value) : 0;
     setMaxedCollectionsCountState(next);
     localStorage.setItem(MAXED_COLLECTIONS_COUNT_KEY, String(next));
+  }, []);
+
+  // Same full-replacement treatment as the imports above.
+  const importHypixelGoldenDragonInputs = useCallback((inputs) => {
+    const next = inputs && typeof inputs === 'object' ? inputs : null;
+    setGoldenDragonInputsState(next);
+    localStorage.setItem(GOLDEN_DRAGON_INPUTS_KEY, JSON.stringify(next));
   }, []);
 
   // Same full-replacement treatment; null (Collections API off) clears it.
@@ -1795,6 +1817,7 @@ export function BuildProvider({ children }) {
         combinedMythologicalBestiaryTiers,
         maxedCollectionsCount,
         collections,
+        goldenDragonInputs,
         blessing,
         debuffs,
         buffs,
@@ -1824,6 +1847,7 @@ export function BuildProvider({ children }) {
         // The same clamp-and-save, for the Player Levels page's manual field.
         setMaxedCollectionsCount: importHypixelMaxedCollectionsCount,
         importHypixelCollections,
+        importHypixelGoldenDragonInputs,
         setCollectionMaxed,
         importHypixelWeaponList,
         equipImportedWeapon,

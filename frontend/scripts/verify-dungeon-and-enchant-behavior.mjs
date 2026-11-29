@@ -1056,6 +1056,17 @@ try {
     const noPet = await itemStatTotals.computeItemStatTotals(frozen, { ...BARE_MODIFIERS }, EMPTY_ITEM_DATA, {});
     assert.equal(noPet.strength.pristine, 40, 'no Blaze pet, no boost');
   });
+  // 38b. A Golden Dragon picked after an import uses the account's own bank and Gold, which the
+  // import keeps with the account; with nothing imported it starts maxed.
+  await check("A Golden Dragon picked after an import uses the account's bank and Gold", async () => {
+    const slotSelection = await server.ssrLoadModule('/src/lib/slotSelection.js');
+    const dragon = { id: 'GOLDEN_DRAGON_LEGENDARY', petId: 'GOLDEN_DRAGON', tier: 'LEGENDARY' };
+    const pick = (goldenDragonInputs) => slotSelection.buildSlotEntry({ slot: 'pet', item: dragon, itemData: EMPTY_ITEM_DATA, goldenDragonInputs }).modifiers;
+    assert.deepEqual([pick({ bankCoins: 250_000_000, goldCollection: 4_200_000 }).bankCoins, pick({ bankCoins: 250_000_000, goldCollection: 4_200_000 }).goldCollection], [250_000_000, 4_200_000]);
+    assert.deepEqual([pick(null).bankCoins, pick(null).goldCollection], [1_000_000_000, 100_000_000], 'no import, maxed');
+    assert.equal(pick({ bankCoins: null, goldCollection: 0 }).goldCollection, 0, 'a real 0 stays 0');
+    assert.equal(pick({ bankCoins: null, goldCollection: 0 }).bankCoins, 1_000_000_000, 'a hidden bank stays maxed');
+  });
   // 39. Tier Boost pet item (lib/petData.js): raises the pet's rarity by
   // one; a pet already at its highest rarity is unchanged. Applied at read time, so it must be
   // idempotent - collectDamageSources applies it, then calls helpers that apply it again.

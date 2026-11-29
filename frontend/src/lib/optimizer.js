@@ -1280,8 +1280,10 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
     const tiers = Object.keys(petCatalog);
     const tier = tiers.includes('LEGENDARY') ? 'LEGENDARY' : tiers[tiers.length - 1];
     const petItem = { id: `${candidate.petId}_${tier}`, petId: candidate.petId, name: derivePetDisplayName(candidate.petId), tier, material: 'BONE' };
-    const carriedBankCoins = loadout.pet?.modifiers?.bankCoins || 0;
-    const carriedGoldCollection = loadout.pet?.modifiers?.goldCollection || 0;
+    // The account's own bank and Gold from the last import, else whatever the current pet carries
+    // (an import from before they were kept with the account put them only on the imported pet).
+    const carriedBankCoins = build.goldenDragonInputs?.bankCoins ?? (loadout.pet?.modifiers?.bankCoins || 0);
+    const carriedGoldCollection = build.goldenDragonInputs?.goldCollection ?? (loadout.pet?.modifiers?.goldCollection || 0);
     const candidateLoadout = {
       ...loadout,
       pet: {
@@ -2469,6 +2471,7 @@ export const OPTIMIZER_BUILD_KEYS = [
   'combinedMythologicalBestiaryTiers',
   'maxedCollectionsCount',
   'collections',
+  'goldenDragonInputs',
   'useMasterMode',
   'blessing',
   'essencePerks',

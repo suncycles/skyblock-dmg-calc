@@ -98,14 +98,17 @@ export function resolveGearModifiers({ item, carried, prevModifiers, crossesFami
 }
 
 // A freshly picked pet defaults to max effectiveness - max level, and for Golden Dragon its maxed
-// Legendary Treasure and Shining Scales inputs. An import overwrites these, so it only matters for
-// a from-scratch pick.
-export function freshPetModifiers(item) {
+// Legendary Treasure and Shining Scales inputs. `goldenDragonInputs` is the last import's own bank
+// and Gold ({bankCoins, goldCollection}, null when unknown), which replace the maxed defaults.
+export function freshPetModifiers(item, goldenDragonInputs) {
   return {
     ...emptyPetModifiers(),
     level: getMaxPetLevel(item.petId),
     ...(item.petId === 'GOLDEN_DRAGON'
-      ? { bankCoins: MAX_GOLDEN_DRAGON_BANK_COINS, goldCollection: SHINING_SCALES_MAX_GOLD_COLLECTION }
+      ? {
+          bankCoins: goldenDragonInputs?.bankCoins ?? MAX_GOLDEN_DRAGON_BANK_COINS,
+          goldCollection: goldenDragonInputs?.goldCollection ?? SHINING_SCALES_MAX_GOLD_COLLECTION,
+        }
       : null),
   };
 }
@@ -114,9 +117,9 @@ export function freshPetModifiers(item) {
 // slot held; `stashedEntry` is the remove-then-repick stash ({modifiers, category}) and is null
 // for a direct swap. The Accessory slot keeps its own Magical Power/Tuning across a Power Stone
 // switch, which is why it reads prevEntry's modifiers rather than resetting.
-export function buildSlotEntry({ slot, item, prevEntry, stashedEntry = null, itemData }) {
+export function buildSlotEntry({ slot, item, prevEntry, stashedEntry = null, itemData, goldenDragonInputs }) {
   if (slot === PET_SLOT) {
-    return { item: trimItemForSlot(slot, item), modifiers: freshPetModifiers(item) };
+    return { item: trimItemForSlot(slot, item), modifiers: freshPetModifiers(item, goldenDragonInputs) };
   }
   if (slot === ACCESSORY_SLOT) {
     return { item: trimItemForSlot(slot, item), modifiers: prevEntry?.modifiers || emptyAccessoryModifiers() };
