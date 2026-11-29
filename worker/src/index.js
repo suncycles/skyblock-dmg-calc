@@ -1328,6 +1328,8 @@ function computeAttributeLevels(stacks, rarityMap, thresholds) {
 
 const FORAGING_BASE_CAP = 50;
 const FORAGING_CAP_COLLECTIONS = ["FIG_LOG", "MANGROVE_LOG", "HELIX_LOG"];
+// Miria's Power perk at this level raises the Foraging cap by 1 (user-confirmed 2026-11-28).
+const MIRIA_POWER_CAP_LEVEL = 5;
 
 function computeSkillLevel(xp, leveling_xp, cap) {
   let cum = 0;
@@ -1542,13 +1544,15 @@ async function handleHypixelImport(url, env) {
 
     const experience = member.player_data?.experience || {};
     // Foraging's own cap: 50, +1 for each tier-9 Fig, Mangrove and Helix Log collection, +1 per extra
-    // cap bought, never past the live max (user-confirmed 2026-10-30). XP alone overstates it.
+    // cap bought, +1 at Miria's Power 5, never past the live max (user-confirmed 2026-10-30 and
+    // 2026-11-28). XP alone overstates it.
     const unlockedCollTiers = new Set(member.player_data?.unlocked_coll_tiers || []);
     const foragingCap = Math.min(
       skillCap("foraging", leveling.leveling_caps.foraging),
       FORAGING_BASE_CAP +
         FORAGING_CAP_COLLECTIONS.filter((id) => unlockedCollTiers.has(`${id}_9`)).length +
-        (experience.SKILL_FORAGING_extra_level_cap || 0),
+        (experience.SKILL_FORAGING_extra_level_cap || 0) +
+        ((perks.miria_power || 0) >= MIRIA_POWER_CAP_LEVEL ? 1 : 0),
     );
     const skills = {
       alchemy: computeSkillLevel(experience.SKILL_ALCHEMY || 0, leveling.leveling_xp, skillCap("alchemy", leveling.leveling_caps.alchemy)),
