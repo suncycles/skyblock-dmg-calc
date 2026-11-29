@@ -2159,6 +2159,25 @@ try {
     const bossGain = await collectionGain({ name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
     const mobGain = await collectionGain({ name: 'Test Dummy', types: ['Undead'] });
     assert.ok(mobGain > 0 && near(bossGain / mobGain, 2, 0.01), `Max Collection is worth 2x against a Slayer Boss with Vengeful Monarch, got ${bossGain} vs ${mobGain}`);
+
+    // Fragging keeps Potato Books, so a fully booked Pooch Sword is still offered its Fragged form,
+    // and the swap re-applies the books.
+    const poochCatalog = alpha.applyAlphaCatalog({ ...EMPTY_ITEM_DATA, weapons: [item('POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+160'])] });
+    const bookedPooch = { weapon: { item: poochCatalog.weapons.find((w) => w.id === 'POOCH_SWORD'), modifiers: { ...defaults.emptyModifiers(), books: 15 } } };
+    const poochBuild = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const { slots } = await optimizer.runOptimizer(bookedPooch, poochCatalog, poochBuild, 'slayer', { name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+    const fragged = slots.weapon.find((r) => r.itemId === 'STARRED_POOCH_SWORD');
+    assert.ok(fragged, 'a booked Pooch Sword is offered its Fragged form');
+    assert.deepEqual(fragged.apply.find((s) => s.type === 'setBookCount'), { type: 'setBookCount', slot: 'weapon', count: 15 });
+
+    // A Fragged item stars like its base and keeps its stars, so a booked 5-star Sting still sees
+    // Fragged Sting.
+    assert.equal(starring.getMaxStarsForItem({ id: 'STARRED_TERMINATOR', category: 'BOW' }), 5, 'Fragged Terminator stars like Terminator');
+    assert.equal(starring.getMaxStarsForItem({ id: 'STARRED_POOCH_SWORD', category: 'SWORD' }), 0, 'and Fragged Pooch like Pooch');
+    const stingCatalog = alpha.applyAlphaCatalog({ ...EMPTY_ITEM_DATA, weapons: [item('STING', 'SWORD', 'LEGENDARY', ['§7Damage: §c+120'])] });
+    const starredSting = { weapon: { item: stingCatalog.weapons.find((w) => w.id === 'STING'), modifiers: { ...defaults.emptyModifiers(), books: 15, stars: 5 } } };
+    const stingRun = await optimizer.runOptimizer(starredSting, stingCatalog, poochBuild, 'slayer', { name: 'Tarantula Broodfather', types: ['Arthropod', 'Boss'] });
+    assert.ok(stingRun.slots.weapon.some((r) => r.itemId === 'STARRED_STING'), 'a booked 5-star Sting is offered Fragged Sting');
   });
 
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');

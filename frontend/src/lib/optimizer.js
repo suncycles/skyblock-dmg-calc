@@ -87,6 +87,7 @@ import { FABLED_REFORGE_NAME, FABLED_CRIT_BONUS_MAX_PERCENT } from './reforges';
 import { getSpecialConfig } from './specialWeapons';
 import { countGemstoneSlots, getAllowedGemsForSlotType } from './gemstones';
 import { GEMSTONE_IDS, GEMSTONES, GEMSTONE_TIERS } from './gemstoneData';
+import { FRAGGED_BASE_IDS } from './alphaSvenT5';
 
 export const OPTIMIZER_MODES = [
   { id: 'slayer', label: 'Slayer', icon: '/images/manual/slayer.webp' },
@@ -400,8 +401,10 @@ const DUNGEON_ARCHER_WEAPON_PROGRESSION = {
       { id: 'VENOMS_TOUCH' },
       { id: 'STARRED_VENOMS_TOUCH' },
       { id: 'MOSQUITO_BOW' },
+      { id: 'STARRED_MOSQUITO_BOW' }, // Fragged, alpha catalog only
       { id: 'RUNAANS_BOW' },
       { id: 'TERMINATOR' },
+      { id: 'STARRED_TERMINATOR' }, // Fragged, alpha catalog only
     ],
   ],
 };
@@ -1243,6 +1246,10 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
       // Clipped to the candidate's own slot count (clipGemstonesToSlots).
       if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
       if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
+      // Fragging the equipped weapon keeps its Potato Books (user-confirmed 2026-11-28); any other
+      // weapon is a fresh item without them.
+      const carriedBooks = FRAGGED_BASE_IDS[resolved.id] === currentId ? currentModifiers?.books || 0 : 0;
+      if (carriedBooks) modifiers.books = carriedBooks;
       // A starrable weapon candidate is ranked at its max stars, as evaluateItemSlotCandidates does.
       const candidateMaxStars = isStarrableItem(resolved) ? getMaxStarsForItem(resolved) : 0;
       if (candidateMaxStars > 0) modifiers.stars = candidateMaxStars;
@@ -1272,6 +1279,7 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
         });
       }
       apply.push(...applyEnchantSteps('weapon', carriedHex));
+      if (carriedBooks) apply.push({ type: 'setBookCount', slot: 'weapon', count: carriedBooks });
       return {
         category: 'Weapon',
         slot: 'weapon',

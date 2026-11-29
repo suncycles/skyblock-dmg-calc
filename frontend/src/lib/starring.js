@@ -1,4 +1,5 @@
 import { STAT_LABELS } from './reforgeData';
+import { FRAGGED_BASE_IDS } from './alphaSvenT5';
 
 // Item Starring, in two contexts (lib/dungeonize.js covers the Catacombs side): outside a dungeon
 // each star is a flat +2% of the item's pristine base stat, parsed from lore before any reforge,
@@ -78,11 +79,13 @@ const LOWER_TIER_VARIANT_ARMOR_RE = /^(?:HOT_|BURNING_|FIERY_)?(?:AURORA|CRIMSON
 // to non-Starrable.
 export function isStarrableItem(item) {
   if (!item?.id) return false;
+  // A Fragged item (Sven T5 alpha) stars like its base and keeps its stars (user-confirmed 2026-11-28).
+  const id = FRAGGED_BASE_IDS[item.id] || item.id;
   if (item.category?.startsWith('DUNGEON')) return true;
-  if (INFERNAL_TIER_ARMOR_RE.test(item.id)) return true;
-  if (LOWER_TIER_VARIANT_ARMOR_RE.test(item.id)) return true;
-  if (HIGH_STAR_ITEM_IDS.has(item.id)) return true;
-  if (NON_DUNGEON_STARRABLE_ITEM_IDS.has(item.id)) return true;
+  if (INFERNAL_TIER_ARMOR_RE.test(id)) return true;
+  if (LOWER_TIER_VARIANT_ARMOR_RE.test(id)) return true;
+  if (HIGH_STAR_ITEM_IDS.has(id)) return true;
+  if (NON_DUNGEON_STARRABLE_ITEM_IDS.has(id)) return true;
   return false;
 }
 
@@ -91,9 +94,10 @@ export function isStarrableItem(item) {
 // Starrable at all (see isStarrableItem above).
 export function getMaxStarsForItem(item) {
   if (!isStarrableItem(item)) return 0;
-  if (INFERNAL_TIER_ARMOR_RE.test(item.id)) return INFERNAL_TIER_MAX_STARS;
-  if (LOWER_TIER_VARIANT_ARMOR_RE.test(item.id)) return HIGH_STAR_MAX_STARS;
-  if (HIGH_STAR_ITEM_IDS.has(item.id)) return HIGH_STAR_MAX_STARS;
+  const id = FRAGGED_BASE_IDS[item.id] || item.id;
+  if (INFERNAL_TIER_ARMOR_RE.test(id)) return INFERNAL_TIER_MAX_STARS;
+  if (LOWER_TIER_VARIANT_ARMOR_RE.test(id)) return HIGH_STAR_MAX_STARS;
+  if (HIGH_STAR_ITEM_IDS.has(id)) return HIGH_STAR_MAX_STARS;
   return BASE_MAX_STARS;
 }
 
