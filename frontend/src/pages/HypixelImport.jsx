@@ -11,6 +11,7 @@ import {
 } from '../lib/hypixelImport';
 import { ARMOR_SLOTS } from '../lib/armorSlots';
 import { EQUIPMENT_SLOTS } from '../lib/equipmentSlots';
+import { ENTRY_DISMISSED_KEY } from '../lib/entryScreen';
 import { formatItemName } from '../lib/mcText';
 import { derivePetDisplayName } from '../lib/petData';
 import { isUltimateEnchant, titleCaseEnchantId } from '../lib/enchantEffects';
@@ -289,6 +290,8 @@ export default function HypixelImport() {
     // see BuildContext's toggleTargetMob.
     setGodPotionActive(true);
     importHypixelWeaponList(await buildWeaponInventoryList(rawImport, itemData));
+    // The menu reaches this page with the entry screen still up, which would cover the new build.
+    sessionStorage.setItem(ENTRY_DISMISSED_KEY, '1');
     navigate('/');
   }
 
