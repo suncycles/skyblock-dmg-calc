@@ -2270,7 +2270,7 @@ try {
       readdirSync(new URL(`../public/images/${dir}`, import.meta.url)).map((file) => `/images/${dir}/${file}`)));
     const missing = ['weapons', 'armor', 'equipment', 'petItems', 'powerStones'].flatMap((name) =>
       JSON.parse(readFileSync(new URL(`../../worker/src/data/${name}.json`, import.meta.url), 'utf8'))
-        .filter((item) => ![getManualIcon(item.id), getSkyblockIcon(item.id), getWeaponIcon(item.material)].some((icon) => files.has(icon)))
+        .filter((item) => ![getManualIcon(item.id), getSkyblockIcon(item.id), getWeaponIcon(item.material)].some((icon) => files.has(icon.split('?')[0])))
         .map((item) => item.id));
     assert.deepEqual(missing, []);
   });

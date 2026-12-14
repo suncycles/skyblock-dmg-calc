@@ -1904,6 +1904,7 @@ async function evaluateStarsCandidates(loadout, itemData, build, modeConfig, mob
         label: `${formatItemName(equipped.item.name)} - ${stars}✩`,
         // Per-item id, so lib/pricing.js can look up the cumulative star cost without the loadout.
         itemId: equipped.item.id,
+        material: equipped.item.material,
         value,
         perHit,
         apply: [{ type: 'setStarCount', slot, count: stars }],
