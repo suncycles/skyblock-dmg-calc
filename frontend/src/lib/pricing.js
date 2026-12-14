@@ -249,7 +249,10 @@ export function lookupCandidateCost(result, itemData) {
     case 'Stars': {
       const step = findStep(result.apply, 'setStarCount');
       if (!step || result.itemId == null) return null;
-      return priceOf(starCosts, `${result.itemId}_${step.count}`);
+      // starCosts is the running total from 0 stars, so the stars already held come off it.
+      const price = priceOf(starCosts, `${result.itemId}_${step.count}`);
+      const held = result.fromStars ? priceOf(starCosts, `${result.itemId}_${result.fromStars}`) : 0;
+      return price == null || held == null ? null : price - held;
     }
     case 'Master Stars': {
       const step = findStep(result.apply, 'setMasterStarCount');

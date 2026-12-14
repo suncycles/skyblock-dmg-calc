@@ -2219,6 +2219,57 @@ try {
     assert.ok(!low.slots.belt.find((r) => r.itemId === 'ENDER_BELT')?.label.includes('ATKSPD'), 'a harder hit is not');
   });
 
+  // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
+  // stars, and each row shows the gain and the price of that one step.
+  await check('Kuudra armor upgrades one star at a time, then to the next tier at 0 stars', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { applyResultToState } = await server.ssrLoadModule('/src/lib/applyResult.js');
+    const item = (id, category, strength) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore: [`§7Strength: §c+${strength}`] });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      armor: [item('FIERY_HOLLOW_CHESTPLATE', 'CHESTPLATE', 100), item('INFERNAL_HOLLOW_CHESTPLATE', 'CHESTPLATE', 130)],
+      costs: {
+        itemPrices: {},
+        starCosts: { FIERY_HOLLOW_CHESTPLATE_9: 70, FIERY_HOLLOW_CHESTPLATE_10: 100, INFERNAL_HOLLOW_CHESTPLATE_1: 40 },
+        prestigeCosts: { FIERY_HOLLOW_CHESTPLATE: { to: 'INFERNAL_HOLLOW_CHESTPLATE', coins: 53 } },
+      },
+    };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const mob = { name: 'Test Dummy', types: ['Undead'] };
+    let state = {
+      loadout: {
+        weapon: { item: { ...item('TEST_SWORD', 'SWORD', 100), lore: ['§7Damage: §c+100'] }, modifiers: defaults.emptyModifiers() },
+        chestplate: { item: catalog.armor[0], modifiers: { ...defaults.emptyModifiers(), stars: 9 } },
+      },
+    };
+    const steps = [];
+    for (let i = 0; i < 3; i++) {
+      const { slots, otherResults } = await optimizer.runOptimizer(state.loadout, catalog, build, 'slayer', mob);
+      const next = [...slots.chestplate, ...otherResults.filter((r) => r.category === 'Stars')];
+      assert.equal(next.length, 1, `one next step, got ${next.map((r) => r.label)}`);
+      state = applyResultToState(state, next[0], catalog);
+      const applied = await optimizer.computeModeScore(state.loadout, catalog, build, optimizer.getModeConfig('slayer'), mob);
+      assert.equal(next[0].value, applied.value, 'the gain shown is the gain you get');
+      steps.push([state.loadout.chestplate.item.id, state.loadout.chestplate.modifiers.stars, next[0].cost]);
+    }
+    assert.deepEqual(steps, [
+      ['FIERY_HOLLOW_CHESTPLATE', 10, 30],
+      ['INFERNAL_HOLLOW_CHESTPLATE', 0, 53],
+      ['INFERNAL_HOLLOW_CHESTPLATE', 1, 40],
+    ]);
+    // Infernal shares the Slayer helmet's last tier with Crown of Avarice, and Diana's chestplate's
+    // with Mythos. Neither lets a lower piece skip to it.
+    const helmets = { ...catalog, armor: ['', 'HOT_', 'INFERNAL_'].flatMap((p, n) => ['HELMET', 'CHESTPLATE'].map((c) => item(`${p}CRIMSON_${c}`, c, 100 + 60 * n))) };
+    for (const [mode, slot] of [['slayer', 'helmet'], ['diana', 'chestplate']]) {
+      const offered = async (stars) => {
+        const worn = { item: helmets.armor.find((a) => a.id === `CRIMSON_${slot.toUpperCase()}`), modifiers: { ...defaults.emptyModifiers(), stars } };
+        return (await optimizer.runOptimizer({ weapon: state.loadout.weapon, [slot]: worn }, helmets, build, mode, mob)).slots[slot].map((r) => r.itemId);
+      };
+      assert.deepEqual(await offered(9), [], `${mode} ${slot}: no tier before the last star`);
+      assert.deepEqual(await offered(10), [`HOT_CRIMSON_${slot.toUpperCase()}`], `${mode} ${slot}: only the next tier after it`);
+    }
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the

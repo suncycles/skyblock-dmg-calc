@@ -57,7 +57,7 @@ import {
   ECHO_ATTRIBUTES,
   getAttributeMaxLevel,
 } from './attributes';
-import { ARMOR_VARIANT_FAMILIES } from './armorVariants';
+import { ARMOR_VARIANT_FAMILIES, getVariantTierIndexForId } from './armorVariants';
 import { parseDungeonHead, diamondCounterpartFor, reforgeRarityFor } from './dungeonHeads';
 import { FLAT_STAT_PERKS, BANE_PERK, INFUSED_DRAGON_PERK, TWO_HEADED_STRIKE_PERK } from './essencePerks';
 import { FORBIDDEN_BLESSING_MAX_LEVEL } from './dungeonBlessing';
@@ -88,6 +88,7 @@ import { countGemstoneSlots, getAllowedGemsForSlotType } from './gemstones';
 import { GEMSTONE_IDS, GEMSTONES, GEMSTONE_TIERS } from './gemstoneData';
 import { FRAGGED_BASE_IDS } from './slayerGear';
 import { applyResultToState, canApplyPurely } from './applyResult';
+import { isKuudraArmorId } from './slotSelection';
 
 export const OPTIMIZER_MODES = [
   { id: 'slayer', label: 'Slayer', icon: '/images/manual/slayer.webp' },
@@ -893,7 +894,7 @@ export async function computeModeDamage(loadout, itemData, build, modeConfig, mo
 // Shared by armor and equipment slots: identical shape, differing only in slot list, progression
 // map and result category. A candidate carries over the equipped item's reforge, ultimate enchant,
 // gemstones and recombobulator status, so the comparison is "same upgrades, different base item".
-// Stars use the candidate's own max rather than the current count, normal enchants are left to
+// Kuudra armor is ranked at 0 stars and everything else at its own max, normal enchants are left to
 // their own evaluator, and rarityOverride (David's Cloak) compares at best case.
 //
 // Infernal Crimson's combo stacks need 2+ Infernal Crimson pieces and cap at 10. While the current
@@ -988,12 +989,14 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
       // Only a Kuudra-family piece restricts tier skipping: the next power tier unlocks once the
       // current tier's star cap is reached, so until then only that tier and its sidegrades are offered.
       let maxIndexOverride;
+      let nextKuudraTier = null;
       let alwaysIncludeLastTier = false;
       const currentKuudraFamily =
         category === 'Armor' ? ARMOR_VARIANT_FAMILIES.find((family) => currentId?.includes(family)) || null : null;
       if (currentKuudraFamily) {
         const effectiveIndex = currentIndex === -1 ? 0 : currentIndex;
         const starsMaxed = currentIndex !== -1 && currentItem && (currentModifiers?.stars || 0) >= getMaxStarsForItem(currentItem);
+        if (starsMaxed) nextKuudraTier = getVariantTierIndexForId(currentId, slot) + 1;
         maxIndexOverride = starsMaxed ? effectiveIndex + 1 : effectiveIndex;
         // A chain's final tier can be independently obtainable (Diana's Challenger's/Mythos armor,
         // from the Mythological Ritual) rather than a Kuudra step. The no-skip rule applies within
@@ -1005,6 +1008,9 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
         // Frozen Blaze (Dungeon/Archer) is only a real sidegrade while a Blaze pet is equipped
         //  - any candidate can carry this gate, not just Frozen Blaze.
         if (candidate.requiresPetId && loadout.pet?.item?.petId !== candidate.requiresPetId) return null;
+        // Infernal can share the always-walked last tier with Crown of Avarice or Mythos, so the
+        // index window alone would let a Basic piece skip straight to it.
+        if (currentKuudraFamily && isKuudraArmorId(candidate.id) && getVariantTierIndexForId(candidate.id, slot) !== nextKuudraTier) return null;
         const resolved = resolveGearSummary({ id: candidate.id }, itemData);
         if (!resolved) return null; // catalog lookup failed - skip rather than guess
         const modifiers = withDungeonizedIfRelevant(emptyModifiers(), modeConfig);
@@ -1028,15 +1034,15 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
         // overstate a candidate's value enough to flip a real downgrade into an apparent upgrade.
         if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
         if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
-        // The ranked value assumes a starrable candidate reaches its max stars, so a genuinely better
-        // item at 0 stars isn't compared against a fully starred current item.
-        const candidateMaxStars = isStarrableItem(resolved) ? getMaxStarsForItem(resolved) : 0;
+        // Kuudra armor is ranked at the 0 stars it really starts with, since re-starring it costs far
+        // more than the piece: each star is then its own row (evaluateStarsCandidates). Anything else
+        // is cheap to star, so it is ranked at its max rather than losing to a starred current item.
+        const candidateMaxStars = isStarrableItem(resolved) && !isKuudraArmorId(resolved.id) ? getMaxStarsForItem(resolved) : 0;
         if (candidateMaxStars > 0) modifiers.stars = candidateMaxStars;
         const candidateLoadout = { ...loadout, [slot]: { item: resolved, modifiers } };
         const candidateBuild = withRealisticInfernalStacks(build, baselineInfernalPieces, candidateLoadout);
         const { value, perHit } = await computeModeScore(candidateLoadout, itemData, candidateBuild, modeConfig, mob);
         // No star apply step: selectItem resets Kuudra armor to 0 stars and persists them otherwise.
-        // Only the ranked value above needs the max-stars assumption.
         const apply = [{ type: 'selectItem', slot, item: resolved }];
         // Keeps the applied outcome matching what the ranked value assumed (withDungeonizedIfRelevant).
         if (modifiers.dungeonized) apply.push({ type: 'setDungeonized', slot, value: true });
@@ -1879,14 +1885,9 @@ async function evaluatePowerStoneCandidates(loadout, itemData, build, modeConfig
   return results;
 }
 
-// Every Crimson armor power tier (Basic/Hot/Burning/Fiery/Infernal), 5 tiers x 4 pieces. Crimson's
-// 10/15-star range is a per-star grind, so it is starred one level at a time below rather than
-// jumped to max.
-const CRIMSON_ARMOR_RE = /^(?:INFERNAL_|HOT_|BURNING_|FIERY_)?CRIMSON_(?:HELMET|CHESTPLATE|LEGGINGS|BOOTS)$/;
-
-// Brute-forces starring the weapon and every equipped armor piece up to its max (lib/starring.js's
-// getMaxStarsForItem). Non-Crimson items get a single jump-to-max suggestion; Crimson armor gets
-// only the immediate next star, matching its one-tier-at-a-time progression.
+// Stars for the weapon and every equipped armor piece, capped at lib/starring.js's
+// getMaxStarsForItem. Armor goes one star at a time (user direction 2026-12-14), so a Kuudra piece
+// climbs to its last star, then to the next tier at 0 stars. A weapon gets a single jump to max.
 async function evaluateStarsCandidates(loadout, itemData, build, modeConfig, mob) {
   const results = [];
   for (const slot of ['weapon', ...ARMOR_SLOTS]) {
@@ -1895,23 +1896,22 @@ async function evaluateStarsCandidates(loadout, itemData, build, modeConfig, mob
     const maxStars = getMaxStarsForItem(equipped.item);
     const currentStars = equipped.modifiers.stars || 0;
     if (currentStars >= maxStars) continue;
-    const starLevels = CRIMSON_ARMOR_RE.test(equipped.item.id) ? [currentStars + 1] : [maxStars];
-    for (const stars of starLevels) {
-      const candidateLoadout = { ...loadout, [slot]: { ...equipped, modifiers: { ...equipped.modifiers, stars } } };
-      const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
-      results.push({
-        category: 'Stars',
-        slot,
-        label: `${formatItemName(equipped.item.name)} - ${stars}✩`,
-        // Per-item id, so lib/pricing.js can look up the cumulative star cost without the loadout.
-        itemId: equipped.item.id,
-        material: equipped.item.material,
-        color: equipped.item.color,
-        value,
-        perHit,
-        apply: [{ type: 'setStarCount', slot, count: stars }],
-      });
-    }
+    const stars = slot === 'weapon' ? maxStars : currentStars + 1;
+    const candidateLoadout = { ...loadout, [slot]: { ...equipped, modifiers: { ...equipped.modifiers, stars } } };
+    const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
+    results.push({
+      category: 'Stars',
+      slot,
+      label: `${formatItemName(equipped.item.name)} - ${stars}✩`,
+      // Per-item id and the stars already held, so lib/pricing.js can price just the added ones.
+      itemId: equipped.item.id,
+      fromStars: currentStars,
+      material: equipped.item.material,
+      color: equipped.item.color,
+      value,
+      perHit,
+      apply: [{ type: 'setStarCount', slot, count: stars }],
+    });
   }
   return results;
 }
