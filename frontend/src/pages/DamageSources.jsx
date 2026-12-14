@@ -615,7 +615,7 @@ export default function DamageSources({ embedded = false }) {
       {!embedded && <PageHeader title="Damage Sources" />}
 
       <div className="w-full max-w-[700px] mb-1 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* The Mage button's old slot, now a class picker: it both chooses the class and shows
               the chosen one. Dimmed with the Dungeon toggle off, where no class grants anything. */}
           <div
@@ -1489,7 +1489,7 @@ export default function DamageSources({ embedded = false }) {
             </div>
           </div>
 
-          <div className={`${panel} p-3 flex items-center gap-3`}>
+          <div className={`${panel} p-3 flex flex-wrap items-center gap-3`}>
             <div className="text-[13px] font-bold text-black uppercase tracking-wide">Magical Power</div>
             <span className="font-mono text-[13px] text-black">{loadout.accessory?.modifiers?.magicalPower || 0}</span>
             <div className="flex gap-1.5 ml-auto">
@@ -1507,7 +1507,7 @@ export default function DamageSources({ embedded = false }) {
           </div>
 
           <div className={`${panel} p-3 flex flex-col gap-2`}>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="text-[13px] font-bold text-black uppercase tracking-wide">Enrichments</div>
               <span className="text-[11px] text-neutral-700">+1 Tuning Point each</span>
               <span className="font-mono text-[13px] text-black">{loadout.accessory?.modifiers?.enrichmentCount || 0}</span>
@@ -1643,7 +1643,7 @@ function Row({ left, right, source, applied }) {
       <span>
         {left} <span className="text-[11px] text-neutral-600">- {source}</span>
       </span>
-      <span className="font-mono whitespace-nowrap">{right}</span>
+      <span className="font-mono text-right sm:whitespace-nowrap">{right}</span>
     </div>
   );
 }

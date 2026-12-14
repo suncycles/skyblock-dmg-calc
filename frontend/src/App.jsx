@@ -73,8 +73,9 @@ export default function App() {
               <TopBar />
               {/* pt-12 matches TopBar's fixed h-12, which reserves no space in normal flow.
                   ErrorBoundary is keyed by pathname so a crash on one page doesn't stay stuck
-                  once the user navigates elsewhere (Back to Home) - a fresh key remounts it. */}
-              <div className="pt-12">
+                  once the user navigates elsewhere (Back to Home) - a fresh key remounts it.
+                  pb-16 lets a phone scroll the last line clear of the buttons pinned at the bottom. */}
+              <div className="pt-12 pb-16 sm:pb-0">
                 <ErrorBoundary key={location.pathname}>
                   <Suspense fallback={<RouteFallback />}>
                   <Routes>

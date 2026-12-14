@@ -168,7 +168,7 @@ export default function Attributes() {
           ))}
         </Section>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             className="px-4 py-2 bg-neutral-800 text-white cursor-pointer hover:brightness-110"
             onClick={() => navigate('/')}
