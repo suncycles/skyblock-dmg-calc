@@ -1594,6 +1594,11 @@ async function handleHypixelImport(url, env) {
       blaze: highestClaimedSlayerLevel(member.slayer?.slayer_bosses?.blaze),
     };
 
+    // "The One" enchant's per-collection scaling input, co-op wide - see collections.js. null rather
+    // than 0 when nobody on the profile shares their collections, as with goldCollection and bank.
+    const collections = listCollections(collectionsResource, profile.members);
+    const maxedCollectionsCount = collections ? collections.filter((c) => c.amount >= c.max).length : null;
+
     // Live Magical Power and per-accessory stats from the decoded Accessory Bag. Magical Power falls
     // back to the account's highest-ever peak only when the bag itself couldn't be decoded;
     // itemStats has no fallback, being derivable only from the live bag.
@@ -1601,11 +1606,13 @@ async function handleHypixelImport(url, env) {
     const liveAccessoryStats = computeLiveAccessoryStats(talismanBagItems, abiphoneContactCount);
     const accessory = {
       selectedPower: member.accessory_bag_storage?.selected_power || null,
-      // The two readable inputs to the Accessory Bag's size: Jacobus purchases (+2 slots each) and
-      // the Redstone Dust collection (6 slots per collection tier). See
-      // frontend/src/lib/accessorySlots.js - the Optimizer prices a new accessory's bag slot from these.
+      // The Accessory Bag's size: its real slot count (the blob lists empty slots too, null when it
+      // couldn't be read), Jacobus purchases (+2 slots each) and the co-op's Redstone Dust collection
+      // (6 slots per collection tier). See frontend/src/lib/accessorySlots.js - the Optimizer prices a
+      // new accessory's bag slot from these.
+      bagSlots: talismanBagItems.length || null,
       bagUpgradesPurchased: member.accessory_bag_storage?.bag_upgrades_purchased || 0,
-      redstoneCollection: member.collection?.REDSTONE || 0,
+      redstoneCollection: collections?.find((c) => c.id === "REDSTONE")?.amount || 0,
       magicalPower: talismanBagItems.length > 0 ? liveAccessoryStats.magicalPower : member.accessory_bag_storage?.highest_magical_power || 0,
       // The dungeon accessories' share of that, doubled by the frontend inside a dungeon. Unknown
       // without the bag itself, so 0 on the highest_magical_power fallback.
@@ -1660,10 +1667,6 @@ async function handleHypixelImport(url, env) {
     const bestiaryMaxedMobs = computeBestiaryMaxedMobs(bestiary, member.bestiary?.kills);
     // Daedalus Blade's Bestiary-Tiers ability input - see computeCombinedMythologicalBestiaryTiers.
     const combinedMythologicalBestiaryTiers = computeCombinedMythologicalBestiaryTiers(bestiary, member.bestiary?.kills);
-    // "The One" enchant's per-collection scaling input, co-op wide - see collections.js. null rather
-    // than 0 when nobody on the profile shares their collections, as with goldCollection and bank.
-    const collections = listCollections(collectionsResource, profile.members);
-    const maxedCollectionsCount = collections ? collections.filter((c) => c.amount >= c.max).length : null;
 
     return jsonResponse({
       profile: { profile_id: profile.profile_id, cute_name: profile.cute_name },

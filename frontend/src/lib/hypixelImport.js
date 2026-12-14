@@ -6,6 +6,7 @@ import { derivePetDisplayName } from './petData';
 import { getPowerById } from './accessoryPowers';
 import { FRAGGED_BASE_IDS } from './slayerGear';
 import { ATTRIBUTE_IDS } from './attributes';
+import { purchasedBagSlots } from './accessorySlots';
 import { getMaxStarsForItem, MAX_MASTER_STARS } from './starring';
 import { getSpecialConfig } from './specialWeapons';
 import { isTieredArmorStatItem } from './tieredArmorStats';
@@ -478,6 +479,8 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
     };
   }
 
+  const attributes = mapHypixelAttributeLevels(raw.attributeLevels);
+
   // Magical Power, Tuning, per-accessory stats and Enrichments all apply whether or not an Accessory
   // Power is selected (see lib/damageSources.js), so a loadout.accessory entry is always built once
   // real data exists, with `item: null` when no Power was chosen.
@@ -504,11 +507,12 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
         // when there are none, the coin cost of the next one.
         bagUpgradesPurchased: raw.accessory.bagUpgradesPurchased || 0,
         redstoneCollection: raw.accessory.redstoneCollection || 0,
+        fixedBagSlots: raw.accessory.bagSlots
+          ? raw.accessory.bagSlots - purchasedBagSlots(raw.accessory.bagUpgradesPurchased, attributes.accessory_size)
+          : null,
       },
     };
   }
-
-  const attributes = mapHypixelAttributeLevels(raw.attributeLevels);
 
   const playerStats = {};
   if (typeof raw.slayers?.wolf === 'number') playerStats.wolfSlayerLevel = raw.slayers.wolf;

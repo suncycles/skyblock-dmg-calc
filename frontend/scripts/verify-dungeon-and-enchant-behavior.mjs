@@ -1227,17 +1227,17 @@ try {
     assert.equal(jacobusPurchaseCost(99), 20_000_000);
     assert.equal(jacobusPurchaseCost(100), null, '99 purchases is the cap');
 
-    // 9 base + 42 (collection tier 8) + 16 free + 70 (35 Jacobus) + 10 (Accessory Size) = 147.
+    // 18 base + 42 (collection tier 8) + 16 free + 70 (35 Jacobus) + 10 (Accessory Size) = 156.
     const loadout = (owned) => ({
       accessory: { modifiers: { ownedAccessories: owned, bagUpgradesPurchased: 35, redstoneCollection: 245_887 } },
     });
     const maxed = { accessory_size: 10 };
-    const full = readSlotState(loadout(new Array(147).fill({ id: 'X' })), maxed);
-    assert.equal(full.total, 147);
-    assert.equal(full.used, 147);
+    const full = readSlotState(loadout(new Array(156).fill({ id: 'X' })), maxed);
+    assert.equal(full.total, 156);
+    assert.equal(full.used, 156);
     assert.equal(full.free, 0);
 
-    const roomy = readSlotState(loadout(new Array(140).fill({ id: 'X' })), maxed);
+    const roomy = readSlotState(loadout(new Array(149).fill({ id: 'X' })), maxed);
     assert.equal(roomy.free, 7);
     assert.equal(slotCostForNewAccessory(roomy, {}).coins, 0, 'free slots cost nothing');
 
@@ -1246,8 +1246,8 @@ try {
 
     // Accessory Size not maxed -> its next level is cheaper, so that is what gets charged.
     const ladder = { costs: { attributeCostsByLevel: { accessory_size: [275_000, 825_000, 1_650_000, 2_475_000, 3_575_000, 4_675_000, 6_050_000, 7_700_000, 9_900_000, 13_200_000] } } };
-    const lowSize = readSlotState(loadout(new Array(140).fill({ id: 'X' })), { accessory_size: 3 });
-    assert.equal(lowSize.total, 140, '3 levels instead of 10 is 7 fewer slots');
+    const lowSize = readSlotState(loadout(new Array(149).fill({ id: 'X' })), { accessory_size: 3 });
+    assert.equal(lowSize.total, 149, '3 levels instead of 10 is 7 fewer slots');
     assert.equal(lowSize.free, 0);
     const charged = slotCostForNewAccessory(lowSize, ladder);
     assert.equal(charged.coins, 825_000, 'level 4 costs the gap between rungs 3 and 4');
@@ -1258,10 +1258,22 @@ try {
     const noImport = readSlotState({ accessory: { modifiers: {} } }, maxed);
     assert.equal(noImport, null);
     // An import made before the Worker sent the bag fields: absent is not zero, or a maxed account
-    // would compute a 35-slot bag, read as full, and pay for a slot on every accessory.
+    // would compute a 44-slot bag, read as full, and pay for a slot on every accessory.
     const staleImport = readSlotState({ accessory: { modifiers: { ownedAccessories: new Array(146).fill({ id: 'X' }) } } }, maxed);
     assert.equal(staleImport, null, 'missing bag fields keep slots out of the pricing');
     assert.deepEqual(slotCostForNewAccessory(null, ladder), { coins: 0, free: true, note: null });
+
+    // The bag's real slot count from an import beats the estimate, and later Accessory Size levels
+    // still add to it.
+    const { mapHypixelImportToLoadout } = await server.ssrLoadModule('/src/lib/hypixelImport.js');
+    const importBag = async (bagSlots) => (await mapHypixelImportToLoadout(
+      { accessory: { owned: new Array(160).fill({ id: 'X' }), bagUpgradesPurchased: 38, redstoneCollection: 250_000, bagSlots }, attributeLevels: { accessory_size: 4 } },
+      EMPTY_ITEM_DATA,
+    )).loadout;
+    const real = await importBag(165);
+    assert.deepEqual([readSlotState(real, { accessory_size: 4 }).total, readSlotState(real, { accessory_size: 4 }).free], [165, 5]);
+    assert.equal(readSlotState(real, maxed).total, 171, '6 more Accessory Size levels');
+    assert.equal(readSlotState(await importBag(null), { accessory_size: 4 }).total, 162, 'an unreadable bag falls back to the estimate');
   });
 
   // 45. A gear swap carries the normal enchants the new item can take, not just the ultimate.
@@ -2024,9 +2036,9 @@ try {
     assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
   });
 
-  // The One counts co-op collections: every member added together, and when someone hides theirs,
-  // any collection the profile lists as unlocked to the top.
-  await check('The One counts co-op collections', async () => {
+  // The One and the Accessory Bag's Redstone slots go by co-op collections: every member added
+  // together, and when someone hides theirs, at least the highest tier the profile lists as unlocked.
+  await check('Collections are counted co-op wide', async () => {
     const { listCollections } = await server.ssrLoadModule(new URL('../../worker/src/collections.js', import.meta.url).pathname);
     const tiers = [{ tier: 1, amountRequired: 50 }, { tier: 2, amountRequired: 100 }];
     const resource = { collections: { FARMING: { items: { WHEAT: { name: 'Wheat', tiers }, CARROT: { name: 'Carrot', tiers }, MELON: { name: 'Melon', tiers }, CACTUS: { name: 'Cactus', tiers } } } } };
@@ -2037,6 +2049,8 @@ try {
     assert.deepEqual(maxed({ me, hidden: { player_data: { unlocked_coll_tiers: ['MELON_2', 'CACTUS_1'] } } }), ['CARROT', 'MELON'], 'unlocked to the top counts, a lower tier does not');
     assert.deepEqual(maxed({ me: { ...me, player_data: { unlocked_coll_tiers: ['MELON_2'] } } }), ['CARROT'], 'an old unlock does not beat a visible total');
     assert.deepEqual(maxed({ me, left: { profile: { deletion_notice: { timestamp: 1 } }, collection: { WHEAT: 40 } } }), ['WHEAT', 'CARROT'], 'a member who left still counts');
+    const cactus = listCollections(resource, { me, hidden: { player_data: { unlocked_coll_tiers: ['CACTUS_1'] } } }).find((c) => c.id === 'CACTUS');
+    assert.equal(cactus.amount, 50, "an unlocked middle tier counts for that tier's amount");
     assert.equal(maxed({ me: {} }), null, 'nobody shares collections');
   });
 

@@ -59,8 +59,10 @@ export function emptyAccessoryModifiers() {
     // Owned accessory id/tier/recombobulated records from the last Hypixel import.
     // null (not []) means no import has ever populated it.
     ownedAccessories: null,
-    // Accessory Bag size inputs from import: Jacobus purchases and Redstone Dust collection total.
+    // Accessory Bag size inputs from import: Jacobus purchases, Redstone Dust collection total, and
+    // the bag's real slots that neither Jacobus nor Accessory Size gave (null = unknown).
     bagUpgradesPurchased: 0,
     redstoneCollection: 0,
+    fixedBagSlots: null,
   };
 }

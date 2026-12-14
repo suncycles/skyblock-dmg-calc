@@ -2,10 +2,14 @@
 // accessory needs a free slot, and a bag with none makes that "cheap" accessory cost whatever the
 // next slot costs - which is why a 50k accessory can be a worse buy than it looks.
 //
+// An import carries the bag's real slot count, so the free sources below are only added up for a
+// build imported before it did.
+//
 // Slot sources, and what each costs:
-//   - 9 base slots, free, everyone has them.
+//   - 18 base slots, free, everyone has them: 9, plus 9 since 0.27.3.
 //   - Redstone Dust collection, 6 slots per tier to 48. No coins, so never offered as a purchase -
-//     but the player's REAL collection decides how many of those slots they already have.
+//     but the co-op's REAL collection (the Worker adds every member's share) decides how many of
+//     those slots they already have.
 //   - Redstone Miner (+4) and the Community Center account upgrades (+12): no coins, and the
 //     Hypixel API exposes neither, so they're counted as already owned.
 //   - Jacobus: +2 slots per purchase, 99 purchases, rising 1.5M -> 20M.
@@ -13,7 +17,7 @@
 //     live shard feed through the same attributeCostsByLevel the Optimizer already uses.
 // Numbers from the Accessory Bag and Jacobus wiki pages.
 
-export const BASE_SLOTS = 9;
+export const BASE_SLOTS = 18;
 
 // The Redstone Dust collection ladder: tiers 2-9, six slots each, 48 at the top.
 const REDSTONE_COLLECTION_TIERS = [250, 750, 1500, 2500, 5000, 25000, 100000, 250000];
@@ -47,6 +51,15 @@ export function jacobusPurchaseCost(purchaseNumber) {
 export const ACCESSORY_SIZE_MAX_LEVEL = 10;
 export const ACCESSORY_SIZE_SLOTS_PER_LEVEL = 1;
 
+// The slots a player paid for. What's left of the real bag size is fixed: hypixelImport.js stores it
+// as fixedBagSlots, so changing Accessory Size in the app still moves the total.
+export function purchasedBagSlots(bagUpgradesPurchased, accessorySizeLevel) {
+  return (
+    Math.min(bagUpgradesPurchased || 0, JACOBUS_MAX_PURCHASES) * JACOBUS_SLOTS_PER_PURCHASE +
+    Math.min(accessorySizeLevel || 0, ACCESSORY_SIZE_MAX_LEVEL) * ACCESSORY_SIZE_SLOTS_PER_LEVEL
+  );
+}
+
 // Everything the functions below need, read off the imported account: how many accessories sit in
 // the bag, plus the three things that decide its size.
 export function readSlotState(loadout, attributes) {
@@ -55,24 +68,19 @@ export function readSlotState(loadout, attributes) {
   // No import on file - the bag's real contents are unknown, so slots stay out of the pricing.
   if (!owned) return null;
   // An import predating the Worker's bag fields (or made against a Worker that doesn't send them
-  // yet) carries neither: absent is NOT zero. Treating it as zero would compute a 35-slot bag for a
+  // yet) carries neither: absent is NOT zero. Treating it as zero would compute a 44-slot bag for a
   // maxed account, call it full, and add a slot's price to every accessory. Out of the pricing too.
   if (modifiers.bagUpgradesPurchased == null && modifiers.redstoneCollection == null) return null;
   const accessorySizeLevel = Math.min(attributes?.accessory_size || 0, ACCESSORY_SIZE_MAX_LEVEL);
   const bagUpgradesPurchased = Math.min(modifiers.bagUpgradesPurchased || 0, JACOBUS_MAX_PURCHASES);
-  const redstoneCollection = modifiers.redstoneCollection || 0;
-  const total =
-    BASE_SLOTS +
-    redstoneCollectionSlots(redstoneCollection) +
-    ASSUMED_FREE_SLOTS +
-    bagUpgradesPurchased * JACOBUS_SLOTS_PER_PURCHASE +
-    accessorySizeLevel * ACCESSORY_SIZE_SLOTS_PER_LEVEL;
+  const fixed = modifiers.fixedBagSlots ?? BASE_SLOTS + redstoneCollectionSlots(modifiers.redstoneCollection) + ASSUMED_FREE_SLOTS;
+  const total = fixed + purchasedBagSlots(bagUpgradesPurchased, accessorySizeLevel);
   return { used: owned.length, total, free: Math.max(0, total - owned.length), bagUpgradesPurchased, accessorySizeLevel };
 }
 
 // The cheapest slot money can buy right now, as coins-per-slot. Accessory Size is ~1.3M/slot against
 // Jacobus's 10M at his top band, so it wins until it's maxed - which is the "cheaper slots first"
-// rule this exists for. Returns null once both are exhausted (a 281-slot bag).
+// rule this exists for. Returns null once both are exhausted (a 290-slot bag).
 // A Jacobus purchase buys TWO slots, so its per-slot price is halved rather than charging the
 // first accessory for both. The second slot then reads as free, which it effectively is.
 export function nextSlotPurchase(slotState, itemData) {
