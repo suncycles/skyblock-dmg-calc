@@ -580,7 +580,7 @@ export default function Landing() {
             ✕
           </span>
         )}
-        <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+        <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
           {label}
         </span>
         {cornerBadge && (
@@ -613,7 +613,7 @@ export default function Landing() {
             onClick={() => setShowEquipmentOptions(true)}
           >
             <img src="/images/manual/cmd.webp" alt="" className={iconImg} />
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Equip. Options
             </span>
           </div>,
@@ -632,7 +632,7 @@ export default function Landing() {
             onClick={() => setShowArmorOptions(true)}
           >
             <img src="/images/manual/cmd.webp" alt="" className={iconImg} />
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Armor Options
             </span>
           </div>,
@@ -670,7 +670,7 @@ export default function Landing() {
             >
               [{playerStats.skyblockLevel}]
             </span>
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Levels
             </span>
           </div>,
@@ -708,7 +708,7 @@ export default function Landing() {
                 ✕
               </span>
             )}
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Accessories
             </span>
           </div>,
@@ -746,7 +746,7 @@ export default function Landing() {
                 ✕
               </span>
             )}
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Weapon
             </span>
           </div>,
@@ -783,7 +783,7 @@ export default function Landing() {
                 ✕
               </span>
             )}
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5">
               Pet
             </span>
           </div>,
@@ -840,7 +840,7 @@ export default function Landing() {
                 })}
               </div>
             )}
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5 pointer-events-none">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5 pointer-events-none">
               Weapons
             </span>
           </div>,
@@ -955,8 +955,8 @@ export default function Landing() {
             onMouseEnter={guardHover(handleHover)}
             onMouseLeave={guardHover(hideTooltip)}
           >
-            <span className="text-[9px] font-bold text-white text-center px-1 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
-              {isBlessings ? 'Buff/Blessing' : 'Debuffs'}
+            <span className="text-[7px] sm:text-[9px] font-bold text-white text-center sm:px-1 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
+              {isBlessings ? <>Buff/<wbr />Blessing</> : 'Debuffs'}
             </span>
           </div>,
         );
@@ -978,7 +978,7 @@ export default function Landing() {
             onMouseEnter={guardHover(handleAttributesHover)}
             onMouseLeave={guardHover(hideTooltip)}
           >
-            <span className="text-[9px] font-bold text-white text-center px-1 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
+            <span className="text-[7px] sm:text-[9px] font-bold text-white text-center sm:px-1 drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
               Attributes
             </span>
           </div>,
@@ -1134,7 +1134,7 @@ export default function Landing() {
                 className={`${iconImg} ${godPotionActive ? '' : 'opacity-50 grayscale'}`}
               />
             )}
-            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate px-0.5 pointer-events-none">
+            <span className="absolute bottom-0.5 left-0 right-0 text-center text-[8px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] truncate sm:px-0.5 pointer-events-none">
               {potionLabel}
             </span>
           </div>,
@@ -1142,8 +1142,11 @@ export default function Landing() {
         continue;
       }
 
+      // Phones get a 7-column board, so the filler in the outer columns goes, plus one in the bottom
+      // row to make up for the potion staying.
+      const desktopOnly = col === 0 || col === 8 || (row === 5 && col === 4);
       cells.push(
-        <div key={key} className={slotBase}>
+        <div key={key} className={`${slotBase} ${desktopOnly ? 'max-sm:hidden' : ''}`}>
           <img src={SLOT_TEXTURES.empty} alt="" className={slotFillImg} />
         </div>,
       );
@@ -1278,11 +1281,10 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* min-w 340 (was 380): at 380 the board overflowed a 375px phone viewport, so the Target
-          Mob panel and the whole right-hand column sat off-screen behind a horizontal scrollbar
-          most people never find. 340 fits the narrowest common viewport whole. */}
+      {/* 7 columns on phones: 9 made the tiles too small for their labels and pushed the board past
+          the screen edge. */}
       <div className="w-full max-w-[700px] overflow-x-auto xl:col-start-1">
-        <div className="grid grid-cols-9 grid-rows-6 gap-[3px] w-full min-w-[340px] aspect-[9/6] bg-[#c6c6c6]/75 backdrop-blur-[1px] border-[3px] border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-2 outline-black p-2">
+        <div className="grid grid-cols-7 sm:grid-cols-9 grid-rows-6 gap-[3px] w-full aspect-[7/6] sm:aspect-[9/6] bg-[#c6c6c6]/75 backdrop-blur-[1px] border-[3px] border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-2 outline-black p-2">
           {cells}
         </div>
       </div>
