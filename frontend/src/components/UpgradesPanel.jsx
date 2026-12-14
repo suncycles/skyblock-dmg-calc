@@ -389,7 +389,7 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
   const idSuffix = variant;
 
   return (
-    <div className={`${panel} min-h-full p-3 flex flex-col gap-2`}>
+    <div className={`${panel} opaque-panel min-h-full p-3 flex flex-col gap-2`}>
       <div className={`${sectionTitle} flex items-center justify-between gap-2`}>
         Recommended Upgrades
         {onMinimize && (
