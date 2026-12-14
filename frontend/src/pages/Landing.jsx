@@ -155,36 +155,11 @@ export default function Landing() {
   const { itemData, loading: itemDataLoading } = useItemData();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const { confirmDialog, alertDialog } = useConfirmDialog();
-  const damageSectionRef = useRef(null);
-  // The sticky damage readout (rendered by DamageSources) is a fixed overlay in the bottom band, the
-  // same band this page's "View Damage Breakdown" button occupies at the default scroll position, and
-  // it covered the button. The two do the same job, so the readout hides while the button is on
-  // screen. Observed here rather than inside DamageSources because a ref passed into a lazy child is
-  // read before the child's effect sees it attached; a callback ref into state fires when the node
-  // lands.
   const [upgradesOpen, setUpgradesOpenState] = useState(loadUpgradesOpen);
   const setUpgradesOpen = (open) => {
     setUpgradesOpenState(open);
     saveUpgradesOpen(open);
   };
-  const [jumpButtonEl, setJumpButtonEl] = useState(null);
-  const [jumpButtonVisible, setJumpButtonVisible] = useState(false);
-  // A rect check on scroll rather than IntersectionObserver: same result, and an IO callback never
-  // fires inside a headless preview surface.
-  useEffect(() => {
-    if (!jumpButtonEl) return;
-    const update = () => {
-      const r = jumpButtonEl.getBoundingClientRect();
-      setJumpButtonVisible(r.bottom > 0 && r.top < window.innerHeight);
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, [jumpButtonEl]);
   const [exportStatus, setExportStatus] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
   const [savedLoadouts, setSavedLoadouts] = useState(loadSavedLoadoutsFromStorage);
@@ -1177,7 +1152,7 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen flex flex-col items-center p-4 relative">
-      {/* Below xl everything stacks in DOM order - toolbar, board, the jump button, the breakdown -
+      {/* Below xl everything stacks in DOM order - toolbar, board, the breakdown -
           and an open Recommended Upgrades floats over it as a sheet. At xl an open panel takes its own
           right-hand column, everything from the board's edge to the window's, spanning every row and
           sticky, so it stays beside whatever you are reading and can't cover the board. Minimized,
@@ -1316,7 +1291,7 @@ export default function Landing() {
       <aside
         className={
           upgradesOpen
-            ? 'fixed z-40 inset-x-2 top-16 bottom-2 sm:left-auto sm:w-[440px] xl:static xl:inset-auto xl:z-auto xl:w-auto xl:col-start-2 xl:row-start-1 xl:row-span-4 xl:self-stretch'
+            ? 'fixed z-40 inset-x-2 top-16 bottom-2 sm:left-auto sm:w-[440px] xl:static xl:inset-auto xl:z-auto xl:w-auto xl:col-start-2 xl:row-start-1 xl:row-span-3 xl:self-stretch'
             : 'hidden'
         }
       >
@@ -1340,20 +1315,11 @@ export default function Landing() {
         </button>
       )}
 
-      <button
-        ref={setJumpButtonEl}
-        className="mt-3 xl:col-start-1 xl:justify-self-center px-8 py-3 text-lg font-bold text-white bg-[#3a8f3a] border-[3px] border-t-[#6fd66f] border-l-[#6fd66f] border-b-[#1f4f1f] border-r-[#1f4f1f] outline outline-2 outline-black shadow-[0_3px_0_0_#000] active:shadow-none active:translate-y-[3px] hover:brightness-110 cursor-pointer flex items-center gap-2"
-        onClick={() => damageSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-      >
-        <img src="/images/manual/dmg.webp" alt="" className="w-6 h-6 pixelated" />
-        View Damage Breakdown
-      </button>
-
       {/* Merged inline (see the lazy DamageSources import above) instead of a separate route -
           equipping gear above and reading its damage breakdown below now happen on one page. */}
-      <div ref={damageSectionRef} className="w-full mt-6 pt-6 border-t-2 border-white/10 flex flex-col items-center xl:col-start-1">
+      <div className="w-full mt-6 pt-6 border-t-2 border-white/10 flex flex-col items-center xl:col-start-1">
         <Suspense fallback={<div className="text-sm text-neutral-400">Loading damage calculation...</div>}>
-          <DamageSources embedded hideSticky={jumpButtonVisible} />
+          <DamageSources embedded />
         </Suspense>
       </div>
 

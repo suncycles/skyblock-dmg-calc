@@ -22,16 +22,16 @@ const MENU_SECTIONS = [
       { to: '/resources', label: 'Calculations', icon: '/images/manual/calculations_icon.webp' },
     ],
   },
+  {
+    title: 'About',
+    links: [{ to: '/privacy', label: 'Privacy', icon: '/images/vanilla/Paper.webp' }],
+  },
 ];
 
 // Persistent (survives browser restarts, unlike entryScreen.js's ENTRY_DISMISSED_KEY which is
 // sessionStorage-scoped) - tracks whether this browser has ever opened the app before, so the
 // "check the menu/Tutorial" nudge below only ever shows once, on a genuinely first visit.
 const FIRST_LAUNCH_KEY = 'skydmgFirstLaunchSeen';
-
-// The game-version notice stays until dismissed, once per browser. A new key per notice, so people who
-// closed an earlier one still see it.
-const NOTICE_SEEN_KEY = 'skydmgNotice0273UpdatedSeen';
 
 // Stacking: the bar (z-[1100]), the drawer's scrim (z-[1100]) and the drawer itself (z-[1110]) sit
 // above everything on the page, the Armor/Equipment Options dialogs (z-[999]) included - the app
@@ -50,12 +50,6 @@ export default function TopBar() {
   const [showFirstLaunchHint, setShowFirstLaunchHint] = useState(
     () => localStorage.getItem(FIRST_LAUNCH_KEY) !== '1',
   );
-  const [showNotice, setShowNotice] = useState(() => localStorage.getItem(NOTICE_SEEN_KEY) !== '1');
-
-  function dismissNotice() {
-    localStorage.setItem(NOTICE_SEEN_KEY, '1');
-    setShowNotice(false);
-  }
 
   // Closes the drawer on any navigation (a menu link, the brand, or Back/browser nav) rather than
   // requiring every nav item to remember to close it itself.
@@ -93,47 +87,51 @@ export default function TopBar() {
           below to compensate for the space this no longer reserves in normal flow. */}
       <header className="fixed top-0 inset-x-0 z-[1100] bg-[rgb(16,17,22)] border-b border-white/10">
         <div className="max-w-[900px] mx-auto px-4 h-12 flex items-center gap-2.5">
-          <div className="relative shrink-0 -ml-1.5">
-            <button
-              type="button"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={menuOpen}
-              onClick={handleMenuToggle}
-              className="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer"
-            >
-              <StackIcon open={menuOpen} />
-              {showFirstLaunchHint && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              )}
-            </button>
-            {showNotice && !menuOpen && <NoticeBubble onDismiss={dismissNotice} />}
-          </div>
-          <Link
-            to="/"
-            onClick={handleBrandClick}
-            className="flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-white hover:opacity-80 transition-opacity shrink-0"
-          >
-            <img src="/icons/favicon.webp" alt="" className="w-[18px] h-[18px] shrink-0 pixelated" />
-            SkyDmg
-          </Link>
-          {pageLabel && (
-            <>
-              {/* The brand itself deliberately opens the entry screen (see handleBrandClick), so
-                  it can't double as "back to my build" - without this crumb there was no one-click
-                  way back to the loadout grid from any picker. A plain Link to "/" leaves
-                  ENTRY_DISMISSED_KEY alone, so Landing renders the grid. */}
-              <span className="text-white/25 text-sm select-none">/</span>
-              <Link
-                to="/"
-                className="hidden sm:inline text-[13px] font-medium text-white/50 hover:text-white transition-colors shrink-0"
+          <div className="flex-1 min-w-0 lg:min-w-max flex items-center gap-2.5">
+            <div className="relative shrink-0 -ml-1.5">
+              <button
+                type="button"
+                aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={menuOpen}
+                onClick={handleMenuToggle}
+                className="w-8 h-8 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer"
               >
-                Loadout
-              </Link>
-              <span className="hidden sm:inline text-white/25 text-sm select-none">/</span>
-              <span className="text-[13px] font-medium text-white/65 truncate">{pageLabel}</span>
-            </>
-          )}
-          <nav className="ml-auto flex items-center gap-4 text-[12px] font-medium shrink-0">
+                <StackIcon open={menuOpen} />
+                {showFirstLaunchHint && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                )}
+              </button>
+            </div>
+            <Link
+              to="/"
+              onClick={handleBrandClick}
+              className="flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-white hover:opacity-80 transition-opacity shrink-0"
+            >
+              <img src="/icons/favicon.webp" alt="" className="w-[18px] h-[18px] shrink-0 pixelated" />
+              SkyDmg
+            </Link>
+            {pageLabel && (
+              <>
+                {/* The brand itself deliberately opens the entry screen (see handleBrandClick), so
+                    it can't double as "back to my build" - without this crumb there was no one-click
+                    way back to the loadout grid from any picker. A plain Link to "/" leaves
+                    ENTRY_DISMISSED_KEY alone, so Landing renders the grid. */}
+                <span className="text-white/25 text-sm select-none">/</span>
+                <Link
+                  to="/"
+                  className="hidden sm:inline text-[13px] font-medium text-white/50 hover:text-white transition-colors shrink-0"
+                >
+                  Loadout
+                </Link>
+                <span className="hidden sm:inline text-white/25 text-sm select-none">/</span>
+                <span className="text-[13px] font-medium text-white/65 truncate">{pageLabel}</span>
+              </>
+            )}
+          </div>
+          {/* Centred by the equal-width sides rather than absolutely, so a long page label nudges it
+              instead of running under it. Hidden below lg, where the crumbs need the room. */}
+          <span className="hidden lg:block shrink-0 text-[13px] font-medium text-white/65">Hypixel SkyBlock 0.28</span>
+          <nav className="lg:flex-1 flex items-center justify-end gap-4 text-[12px] font-medium shrink-0">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -244,29 +242,6 @@ function RedoIcon() {
       <path d="M15 5v4h-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M14.5 9a6 6 0 1 0-1.8 4.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
     </svg>
-  );
-}
-
-// A thought bubble trailing off the menu button: two small circles lead from the button to the cloud.
-function NoticeBubble({ onDismiss }) {
-  return (
-    <div className="absolute left-0 top-full pointer-events-none select-none" role="status">
-      <span className="absolute left-[15px] top-[3px] w-1.5 h-1.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.5)]" />
-      <span className="absolute left-[21px] top-[10px] w-2.5 h-2.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.5)]" />
-      <div className="pointer-events-auto absolute left-[18px] top-[21px] flex items-start gap-2 whitespace-nowrap rounded-[20px] bg-white px-3.5 py-2 text-neutral-900 shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
-        <div className="flex flex-col leading-tight">
-          <span className="text-[12px] font-semibold">Updated to 0.27.3 (MF Rework)!</span>
-        </div>
-        <button
-          type="button"
-          aria-label="Dismiss"
-          onClick={onDismiss}
-          className="-mr-1 -mt-0.5 w-5 h-5 flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-neutral-200 text-[14px] leading-none cursor-pointer"
-        >
-          ×
-        </button>
-      </div>
-    </div>
   );
 }
 

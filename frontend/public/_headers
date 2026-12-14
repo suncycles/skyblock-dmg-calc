@@ -1,5 +1,6 @@
-# Report-Only for now: violations show in the browser console without blocking anything. Once a
-# deploy runs clean, rename the header to Content-Security-Policy to enforce it.
+# Report-Only: violations show in the browser console without blocking anything. Don't enforce this
+# list while AdSense is on, it would block the ads: Google's ad domains change, so AdSense only
+# supports a nonce-based policy (https://support.google.com/adsense/answer/16283098).
 /*
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://mc-heads.net; connect-src 'self' https://dmg-calc-cache.mich536ael.workers.dev https://raw.githubusercontent.com https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   X-Frame-Options: DENY

@@ -8,7 +8,7 @@ const deployTime = new Date(__BUILD_TIME__).toLocaleTimeString([], { hour: '2-di
 // status/Refresh plus the build-time footer, visible and refreshable from any page.
 //
 // Collapsed to a single "i" bubble by default - this is diagnostics, not content, and it sits in
-// the same corner as the Recommended Upgrades window and the sticky damage readout. Click to
+// the same corner as the Recommended Upgrades window. Click to
 // expand, click again (or anywhere outside, or Esc) to put it away. Carries its own solid
 // background in both states so text underneath never shows through.
 export default function GlobalFooter() {

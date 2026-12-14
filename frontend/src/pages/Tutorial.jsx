@@ -81,7 +81,7 @@ export default function Tutorial() {
 
         <Step n={5} title="Read the damage breakdown">
           <p>
-            <strong>View Damage Breakdown</strong> shows, per mob, how the number is built: Initial Damage, then the
+            Scroll below the board to see, per mob, how the number is built: Initial Damage, then the
             additive multiplier, then the multiplicative one, then <strong>Final Damage</strong>. Toggle{' '}
             <strong>Mage</strong>, <strong>Dungeon</strong>, <strong>Master</strong>, and <strong>DPS</strong> to see
             the same build under different conditions.

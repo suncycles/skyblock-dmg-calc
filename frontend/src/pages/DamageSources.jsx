@@ -35,7 +35,7 @@ import { computeMobDefense, computeMobDefenseMultiplier, computeMobInnateDamageR
 import { mobDefenseDebuffMultiplier } from '../lib/mobDebuffs';
 import { FINAL_DESTINATION_STRENGTH, FINAL_DESTINATION_ATTACK_SPEED } from '../lib/armorSetBonuses';
 import { STAT_LABELS, formatStatValue } from '../lib/reforgeData';
-import { MOB_TYPE_SYMBOLS, STAT_SYMBOLS } from '../lib/damageSymbols';
+import { MOB_TYPE_SYMBOLS } from '../lib/damageSymbols';
 import { BASE_STAT_KEYS, Keyworded, round1, round4 } from '../lib/damageFormat';
 import NumberInput from '../components/NumberInput';
 import PageHeader from '../components/PageHeader';
@@ -58,16 +58,6 @@ const sectionTitle = 'text-[13px] font-bold text-black uppercase tracking-wide p
 // mirrored here so the (Base) Stats panel's displayed total/breakdown matches what Final Damage
 // actually used, same reason as isEnderTarget above.
 const FINAL_DESTINATION_BONUS_BY_KEY = { strength: FINAL_DESTINATION_STRENGTH, bonus_attack_speed: FINAL_DESTINATION_ATTACK_SPEED };
-
-// The four offensive stats worth glancing at mid-build, shown in the sticky readout on Landing.
-// symbolName bridges STAT_LABELS' internal key to STAT_SYMBOLS' display-name key, which has no
-// 'Bonus Attack Speed' entry (see lib/damageSymbols.js's own note on that alias).
-const STICKY_STAT_KEYS = [
-  { key: 'strength', symbolName: 'Strength' },
-  { key: 'crit_chance', symbolName: 'Crit Chance' },
-  { key: 'crit_damage', symbolName: 'Crit Damage' },
-  { key: 'bonus_attack_speed', symbolName: 'Attack Speed' },
-];
 
 // The mob's Defense stat and the multiplier it applies (lib/mobDefenses.js), shown only when
 // non-zero - the handful of Catacombs mobs with a published number, mostly in Master Mode.
@@ -285,7 +275,7 @@ function Section({ title, subtitle, children, empty }) {
 // `embedded` (pages/Landing.jsx) drops the standalone page's PageHeader, full-screen sizing and
 // "Optimize damage" link, since Landing has its own; everything else renders identically, including
 // the Mage and DPS toggles.
-export default function DamageSources({ embedded = false, hideSticky = false }) {
+export default function DamageSources({ embedded = false }) {
   const navigate = useNavigate();
   const {
     loadout,
@@ -340,7 +330,6 @@ export default function DamageSources({ embedded = false, hideSticky = false }) 
   const dungeonClassArg = useMemo(() => ({ id: dungeonClass, level: dungeonClassLevel }), [dungeonClass, dungeonClassLevel]);
   const { itemData } = useItemData();
   const { confirmDialog, alertDialog } = useConfirmDialog();
-  const resultsRef = useRef(null); // scroll target for the sticky headline readout below
 
   const [result, setResult] = useState(null);
   // The gear `result` was computed from. The hit graph resets its held scale on this, not on the live
@@ -612,8 +601,7 @@ export default function DamageSources({ embedded = false, hideSticky = false }) 
     : BASE_STAT_KEYS.filter((k) => k !== 'intelligence' && k !== 'ability_damage');
 
   // Which of the six precomputed base-stat tables the current Dungeonized/Master/Mythological
-  // toggles select. Extracted so the sticky readout's stat strip and the (Base) Stats panel can't
-  // drift apart - both read the same number for a given stat key.
+  // toggles select.
   function selectDisplayedStat(key) {
     if (!result) return 0;
     if (!useDungeonizedStats) return isMythologicalTarget ? result.mythologicalBaseStats[key] : result.baseStats[key];
@@ -621,32 +609,6 @@ export default function DamageSources({ embedded = false, hideSticky = false }) 
       return isMythologicalTarget ? result.mythologicalMasterDungeonizedBaseStats[key] : result.masterDungeonizedBaseStats[key];
     return isMythologicalTarget ? result.mythologicalDungeonizedBaseStats[key] : result.dungeonizedBaseStats[key];
   }
-
-  // Headline for the sticky readout (embedded/Landing only), so the damage number stays on screen
-  // beside the gear grid. Reuses the numbers computed above rather than re-deriving them.
-  const stickyHeadline = (() => {
-    if (targetMobs.length === 0 || !result) return null;
-    if (mageMode) {
-      const r = abilityMobResults[0];
-      if (!r) return null;
-      if (hasAbilityWeapon && r.abilityDamage) {
-        return { mob: r.name, label: 'Ability', value: r.abilityDamage.finalDamage.toLocaleString() };
-      }
-      if (r.beamDamage) {
-        return { mob: r.name, label: 'Beam', value: r.beamDamage.finalDamage.toLocaleString() };
-      }
-      return null;
-    }
-    const r = mobResults[0];
-    if (!r || !r.finalDamage) return null;
-    return {
-      mob: r.name,
-      label: `Final Damage${meleeDamageQualifiers(r.finalDamage, !!r.finalDamageWithFabledMax)}`,
-      value: r.finalDamageWithFabledMax
-        ? `${r.finalDamage.finalDamage.toLocaleString()} ~ ${r.finalDamageWithFabledMax.finalDamage.toLocaleString()}`
-        : r.finalDamage.finalDamage.toLocaleString(),
-    };
-  })();
 
   return (
     <div className={embedded ? 'w-full flex flex-col items-center' : 'min-h-screen flex flex-col items-center p-4'}>
@@ -786,7 +748,7 @@ export default function DamageSources({ embedded = false, hideSticky = false }) 
           ))}
         </div>
       ) : (
-        <div ref={resultsRef} className="w-full max-w-[700px] flex flex-col gap-3">
+        <div className="w-full max-w-[700px] flex flex-col gap-3">
           {targetMobs.length === 0 ? (
             <div className={`${panel} p-4 flex flex-col gap-2`}>
               <div className={sectionTitle}>Final Damage</div>
@@ -1669,38 +1631,6 @@ export default function DamageSources({ embedded = false, hideSticky = false }) 
             )}
           </div>
         </div>
-      )}
-
-      {/* Bottom-LEFT, not a full-width bar: keeps clear of GlobalFooter's bottom-right cluster. Only
-          on Landing (`embedded`) - the standalone
-          /damage-sources page already has these numbers at the top of the viewport. */}
-      {/* Above the bottom-left Ko-fi link, level with Landing's Upgrades button on the right. Below md
-          it stacks its label over the number and stops short of that button. */}
-      {embedded && stickyHeadline && !hideSticky && (
-        <button
-          type="button"
-          onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="opaque-panel fixed bottom-10 left-2 z-30 max-w-[calc(100vw/var(--page-zoom)-8rem)] md:max-w-[calc(100vw-1rem)] flex flex-col md:flex-row items-start md:items-baseline gap-x-2 px-3 py-2 text-left cursor-pointer bg-[#c6c6c6] border-[3px] border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-2 outline-black hover:brightness-110"
-          title="Jump to the full damage breakdown"
-        >
-          <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-700 md:shrink-0">
-            {stickyHeadline.label}
-            <span className="block font-normal normal-case tracking-normal truncate">vs {stickyHeadline.mob}</span>
-          </span>
-          <span className="text-lg font-mono font-bold text-black whitespace-nowrap">{stickyHeadline.value}</span>
-          {/* The offensive stats a player actually checks while swapping gear. Dropped below `sm`
-              where the pill has no room; the full (Base) Stats panel is one tap away regardless. */}
-          <span className="hidden sm:flex items-baseline gap-2 md:pl-2 md:ml-1 md:border-l border-neutral-500/50 text-[10px] font-mono text-neutral-700">
-            {STICKY_STAT_KEYS.map(({ key, symbolName }) => {
-              const meta = STAT_SYMBOLS[symbolName];
-              return (
-                <span key={key} style={{ color: meta.color }} title={STAT_LABELS[key].label}>
-                  {meta.symbol} {formatStatValue(key, Math.round(selectDisplayedStat(key) * 10) / 10)}
-                </span>
-              );
-            })}
-          </span>
-        </button>
       )}
     </div>
   );

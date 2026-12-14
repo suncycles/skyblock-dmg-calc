@@ -33,6 +33,7 @@ const ROUTES = [
   [/^\/loadout\/[^/]+$/, 'Shared Loadout'],
   [/^\/hypixel-import$/, 'Hypixel Import'],
   [/^\/credits$/, 'Credits'],
+  [/^\/privacy$/, 'Privacy'],
   [/^\/guides$/, 'Guides'],
   [/^\/tutorial$/, 'Tutorial'],
   [/^\/examples$/, 'Examples'],
