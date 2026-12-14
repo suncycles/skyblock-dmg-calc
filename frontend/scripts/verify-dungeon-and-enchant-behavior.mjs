@@ -1585,7 +1585,7 @@ try {
   // 50. No em-dashes or en-dashes in source. User direction, and a rule nobody can hold in their
   // head across 140 files - so the harness holds it instead. Plain hyphens only.
   await check('No em-dashes or en-dashes in source', () => {
-    const roots = ['src', 'scripts', '../worker/src', '../worker/scripts'];
+    const roots = ['src', 'functions', 'scripts', '../worker/src', '../worker/scripts'];
     const exts = new Set(['.js', '.jsx', '.mjs', '.css', '.json', '.html']);
     const offenders = [];
     const walk = (dir) => {
@@ -2034,6 +2034,14 @@ try {
     const stone = { requiredRarities: ['LEGENDARY'], reforgeStats: { LEGENDARY: { strength: 45, crit_damage: 60, magic_find: 2 } } };
     assert.deepEqual(reforges.computeReforgeStatBonus('Coldfused', stone, 'LEGENDARY', 0), { strength: 120, crit_damage: 115, magic_find: 2 });
     assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
+  });
+
+  await check('Import links preview the player', async () => {
+    const { buildImportDescription } = await import(new URL('../functions/import/[username].js', import.meta.url));
+    const data = { username: 'Sammui', profile: { cute_name: 'Mango' }, accessory: { magicalPower: 1742 }, skills: { skyblock: 420 } };
+    assert.equal(buildImportDescription('sammui', data), 'Sammui needs to get their damage up.\n🏷️ Profile: Mango\n🔮 Magical Power: 1,742\n⭐ Skyblock Level: 420');
+    assert.equal(buildImportDescription('sammui', { ...data, accessory: { magicalPower: 0 } }), 'Sammui needs to get their damage up.\n🏷️ Profile: Mango\n⭐ Skyblock Level: 420', 'hidden inventory');
+    assert.equal(buildImportDescription('sammui', null), 'sammui needs to get their damage up.', 'lookup failed');
   });
 
   // The One and the Accessory Bag's Redstone slots go by co-op collections: every member added

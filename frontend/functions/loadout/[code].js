@@ -9,6 +9,7 @@
 // (CompressionStream/atob/fetch), no DOM/React dependency, so it runs unmodified in this runtime.
 import { decodeLoadoutCode } from '../../src/lib/loadoutCode.js';
 import { WORKER_BASE_URL } from '../../src/lib/apiConfig.js';
+import { withPreview } from '../_preview.js';
 
 const GEAR_SLOT_ORDER = ['weapon', 'helmet', 'chestplate', 'leggings', 'boots', 'necklace', 'cloak', 'belt', 'gloves'];
 
@@ -21,21 +22,6 @@ function buildGearLines(loadout) {
     lines.push(reforge ? `${reforge} ${entry.item.name}` : entry.item.name);
   }
   return lines;
-}
-
-// HTMLRewriter's setAttribute() escapes the value itself, so no manual HTML-escaping needed here.
-class MetaContentRewriter {
-  constructor(title, description, url) {
-    this.title = title;
-    this.description = description;
-    this.url = url;
-  }
-  element(el) {
-    const prop = el.getAttribute('property') || el.getAttribute('name');
-    if (prop === 'og:title' || prop === 'twitter:title') el.setAttribute('content', this.title);
-    else if (prop === 'og:description' || prop === 'twitter:description') el.setAttribute('content', this.description);
-    else if (prop === 'og:url') el.setAttribute('content', this.url);
-  }
 }
 
 export async function onRequestGet(context) {
@@ -55,5 +41,5 @@ export async function onRequestGet(context) {
     // rather than breaking the page for a preview-only feature.
   }
 
-  return new HTMLRewriter().on('meta', new MetaContentRewriter(title, description, request.url)).transform(shell);
+  return withPreview(shell, { title, description, url: request.url });
 }
