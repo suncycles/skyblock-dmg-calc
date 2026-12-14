@@ -553,7 +553,7 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
   const combinedMythologicalBestiaryTiers =
     typeof raw.combinedMythologicalBestiaryTiers === 'number' ? raw.combinedMythologicalBestiaryTiers : 0;
 
-  // "The One" enchant's per-collection scaling input (worker/src/index.js's listCollections),
+  // "The One" enchant's per-collection scaling input (worker/src/collections.js, co-op wide),
   // top-level like combinedMythologicalBestiaryTiers above: the enchant's own lore bakes in
   // whichever account's count was scraped for the catalog snapshot. `collections` is the per-
   // collection list ({id, name, amount, max}) the Optimizer picks the next one to max from, null

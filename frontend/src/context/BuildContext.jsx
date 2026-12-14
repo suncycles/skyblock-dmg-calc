@@ -275,18 +275,18 @@ function loadInitialCombinedMythologicalBestiaryTiers() {
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-// "The One" enchant's per-collection scaling input (worker/src/index.js's
-// listCollections), independent of any one owned item, so the Optimizer can evaluate
-// applying or levelling The One on a Necklace that doesn't carry it yet.
+// "The One" enchant's per-collection scaling input (worker/src/collections.js), independent of any
+// one owned item, so the Optimizer can evaluate applying or levelling The One on a Necklace that
+// doesn't carry it yet.
 function loadInitialMaxedCollectionsCount() {
   const stored = localStorage.getItem(MAXED_COLLECTIONS_COUNT_KEY);
   const parsed = stored != null ? Number(stored) : 0;
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-// Every collection on the imported account as {id, name, amount, max} (worker/src/index.js's
-// listCollections), so the Optimizer can name the next one to max for The One. null until an
-// import that has it; import-only, with no manual editing UI.
+// Every collection on the imported profile as {id, name, amount, max}, amounts co-op wide
+// (worker/src/collections.js), so the Optimizer can name the next one to max for The One. null until
+// an import that has it; import-only, with no manual editing UI.
 function loadInitialCollections() {
   try {
     const parsed = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || 'null');

@@ -2024,6 +2024,22 @@ try {
     assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
   });
 
+  // The One counts co-op collections: every member added together, and when someone hides theirs,
+  // any collection the profile lists as unlocked to the top.
+  await check('The One counts co-op collections', async () => {
+    const { listCollections } = await server.ssrLoadModule(new URL('../../worker/src/collections.js', import.meta.url).pathname);
+    const tiers = [{ tier: 1, amountRequired: 50 }, { tier: 2, amountRequired: 100 }];
+    const resource = { collections: { FARMING: { items: { WHEAT: { name: 'Wheat', tiers }, CARROT: { name: 'Carrot', tiers }, MELON: { name: 'Melon', tiers }, CACTUS: { name: 'Cactus', tiers } } } } };
+    const maxed = (members) => listCollections(resource, members)?.filter((c) => c.amount >= c.max).map((c) => c.id) ?? null;
+    const me = { collection: { WHEAT: 60, CARROT: 100, MELON: 20, CACTUS: 10 } };
+    assert.deepEqual(maxed({ me }), ['CARROT'], 'a solo profile uses your own');
+    assert.deepEqual(maxed({ me, mate: { collection: { WHEAT: 40 } } }), ['WHEAT', 'CARROT'], 'a co-op adds up');
+    assert.deepEqual(maxed({ me, hidden: { player_data: { unlocked_coll_tiers: ['MELON_2', 'CACTUS_1'] } } }), ['CARROT', 'MELON'], 'unlocked to the top counts, a lower tier does not');
+    assert.deepEqual(maxed({ me: { ...me, player_data: { unlocked_coll_tiers: ['MELON_2'] } } }), ['CARROT'], 'an old unlock does not beat a visible total');
+    assert.deepEqual(maxed({ me, left: { profile: { deletion_notice: { timestamp: 1 } }, collection: { WHEAT: 40 } } }), ['WHEAT', 'CARROT'], 'a member who left still counts');
+    assert.equal(maxed({ me: {} }), null, 'nobody shares collections');
+  });
+
   // 50o. The One: the Optimizer offers maxing the unmaxed collection closest to its final tier, for
   // free, scored through the full pipeline (a dungeonized necklace's Catacombs boost included), and
   // applying it marks that collection maxed and counts it.

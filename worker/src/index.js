@@ -32,6 +32,7 @@ import accessories from "./data/accessories.json";
 import accessoryFamilies from "./data/accessoryFamilies.json";
 import { decodeInventoryB64, extractItemSummary } from "./nbt.js";
 import { sumActiveAccessories } from "./accessoryFamilies.js";
+import { listCollections } from "./collections.js";
 
 const NEU_ENCHANTS_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/enchants.json";
 
@@ -1112,24 +1113,6 @@ function computeBestiaryMaxedMobs(bestiary, kills) {
   return maxed;
 }
 
-// Every collection with the account's total and its final tier's requirement: "The One" scales with
-// how many are maxed, and the Optimizer names which one to max next. `collectionsResource` is
-// Hypixel's collections resource (max-tier amountRequired per item); `playerCollections` is
-// member.collection, a flat {itemId: totalAmount} map, null when the account has that API setting
-// off. A collection is maxed once its total reaches the last tier's requirement.
-function listCollections(collectionsResource, playerCollections) {
-  if (!playerCollections) return null;
-  const list = [];
-  for (const category of Object.values(collectionsResource?.collections || {})) {
-    for (const [id, meta] of Object.entries(category.items || {})) {
-      const tiers = meta.tiers || [];
-      if (tiers.length === 0) continue;
-      list.push({ id, name: meta.name || id, amount: playerCollections[id] || 0, max: tiers[tiers.length - 1].amountRequired });
-    }
-  }
-  return list;
-}
-
 // Daedalus Blade's "Combined Mythological Bestiary Tiers" (frontend/src/lib/specialWeapons.js, kind
 // 'bestiary'): the sum of each Mythological mob's CURRENT Bestiary tier, not a maxed/not-maxed flag.
 // Recomputed from member.bestiary.kills so it is available for a Daedalus Blade the player doesn't
@@ -1677,9 +1660,9 @@ async function handleHypixelImport(url, env) {
     const bestiaryMaxedMobs = computeBestiaryMaxedMobs(bestiary, member.bestiary?.kills);
     // Daedalus Blade's Bestiary-Tiers ability input - see computeCombinedMythologicalBestiaryTiers.
     const combinedMythologicalBestiaryTiers = computeCombinedMythologicalBestiaryTiers(bestiary, member.bestiary?.kills);
-    // "The One" enchant's per-collection scaling input - see listCollections. null rather than 0
-    // when the account has the Collections API off, as with goldCollection and bank.
-    const collections = listCollections(collectionsResource, member.collection);
+    // "The One" enchant's per-collection scaling input, co-op wide - see collections.js. null rather
+    // than 0 when nobody on the profile shares their collections, as with goldCollection and bank.
+    const collections = listCollections(collectionsResource, profile.members);
     const maxedCollectionsCount = collections ? collections.filter((c) => c.amount >= c.max).length : null;
 
     return jsonResponse({
