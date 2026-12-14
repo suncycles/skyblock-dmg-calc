@@ -2,7 +2,7 @@
 /**
  * Build-time ingest: bakes the item art in Hypixel's SkyBlock resource pack
  * (https://api.hypixel.net/v2/resources/packs) into frontend/public/images/ for every weapon, armor
- * piece, equipment piece, pet item, Power Stone, reforge stone and gemstone the app shows.
+ * piece, equipment piece, pet item, Power Stone, accessory, reforge stone and gemstone the app shows.
  *
  * The API only serves the pack as one zip, so this downloads it once and keeps the results as
  * committed files. Re-run it and rebuild the frontend to pick up pack updates; it overwrites whatever
@@ -107,7 +107,7 @@ async function main() {
   }
 
   const targets = [];
-  for (const file of ['weapons', 'armor', 'equipment', 'petItems', 'powerStones']) {
+  for (const file of ['weapons', 'armor', 'equipment', 'petItems', 'powerStones', 'accessories']) {
     for (const item of JSON.parse(readFileSync(path.join(DATA_DIR, `${file}.json`), 'utf8'))) {
       targets.push({ group: file, id: item.id, tier: item.tier, out: `skyblock/${item.id}` });
     }

@@ -65,17 +65,23 @@ async function fetchSkinTextureHash(itemId) {
   }
 }
 
+// /head/ rather than /avatar/: the isometric 3D cube render matching the resource-pack icons, not a
+// flat 2D face crop.
+async function fetchHeadRender(textureHash) {
+  const res = await fetch(`https://mc-heads.net/head/${textureHash}/${HEAD_RENDER_SIZE}`);
+  if (!res.ok) throw new Error(`mc-heads.net -> HTTP ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+// mc-heads.net returns HTTP 200 with a silent default-Steve render for some real texture hashes it
+// doesn't recognize, and its `x-account-valid` header says true for those as well. The bytes are
+// identical to what a made-up hash gets, so that is the test.
+const defaultRender = await fetchHeadRender('0'.repeat(64));
+
 async function saveHeadRender(textureHash, outPath) {
   try {
-    // /head/ rather than /avatar/: the isometric 3D cube render matching the resource-pack icons,
-    // not a flat 2D face crop.
-    const res = await fetch(`https://mc-heads.net/head/${textureHash}/${HEAD_RENDER_SIZE}`);
-    // mc-heads.net returns HTTP 200 with a silent default-Steve render for some resolvable texture
-    // hashes it doesn't recognize: PIG;4 and SHEEP;4's real hashes render byte-for-byte identically
-    // to a garbage hash. Its `x-account-valid` response header is the only reliable signal, since
-    // `res.ok` can't tell a real render from the fallback.
-    if (!res.ok || res.headers.get('x-account-valid') === 'false') return false;
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = await fetchHeadRender(textureHash);
+    if (buf.equals(defaultRender)) return false;
     writeFileSync(outPath, buf);
     return true;
   } catch {
@@ -114,11 +120,12 @@ async function main() {
   const equipment = JSON.parse(readFileSync(path.join(DATA_DIR, 'equipment.json'), 'utf8'));
   const petItems = JSON.parse(readFileSync(path.join(DATA_DIR, 'petItems.json'), 'utf8'));
   const powerStones = JSON.parse(readFileSync(path.join(DATA_DIR, 'powerStones.json'), 'utf8'));
+  const accessories = JSON.parse(readFileSync(path.join(DATA_DIR, 'accessories.json'), 'utf8'));
 
-  const skullItems = [...weapons, ...armor, ...equipment, ...petItems, ...powerStones].filter(
+  const skullItems = [...weapons, ...armor, ...equipment, ...petItems, ...powerStones, ...accessories].filter(
     (item) => item.material === 'SKULL' && !hasBakedIcon(item.id),
   );
-  console.log(`${skullItems.length} skull-based weapon/armor/equipment/pet-item items missing an icon...`);
+  console.log(`${skullItems.length} skull-based items missing an icon...`);
   const itemResult = await runBatched(skullItems, async (item) => {
     const hash = await fetchSkinTextureHash(item.id);
     if (!hash) return false;

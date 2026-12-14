@@ -186,7 +186,7 @@ function UpgradeRow({ result, onSwapIn, onSkip, baselineValue, showPercent, show
   let icon = null;
   if (result.category === 'Gemstone') icon = <img src={getGemstoneIcon(result.gem, result.tier)} alt="" className="w-6 h-6 pixelated" />;
   else if (result.category === 'Master Stars') icon = <img src="/images/manual/master_star.webp" alt="" className="w-6 h-6 pixelated" />;
-  else if (result.itemId || result.material) icon = <WeaponIcon id={result.itemId} material={result.material} alt="" className="w-6 h-6 pixelated" />;
+  else if (result.itemId || result.material) icon = <WeaponIcon id={result.itemId} material={result.material} color={result.color} alt="" className="w-6 h-6 pixelated" />;
   else if (isEnchant) icon = <img src={ENCHANTED_BOOK_ICON} alt="" className="w-6 h-6 pixelated" />;
   return (
     <div className="group w-full flex items-stretch rounded-[10px] overflow-hidden bg-white/5 hover:bg-white/10 border border-white/10 transition-colors">

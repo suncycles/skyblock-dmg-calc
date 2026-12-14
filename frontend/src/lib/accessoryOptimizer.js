@@ -374,6 +374,7 @@ async function evaluateAccessoryCandidatesUncached(loadout, itemData, build, mod
     results.push(
       withCost({
         id: candidate.id,
+        itemId: candidate.kind === 'generic' ? null : candidate.id,
         slotCost: slot && slot.coins ? slot.coins : null,
         slotNote: slot?.note || null,
         label: candidate.kind === 'generic' ? candidate.name : `${candidate.name} (+${candidate.mpGain} MP)`,
