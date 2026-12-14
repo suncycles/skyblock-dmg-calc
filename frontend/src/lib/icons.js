@@ -42,7 +42,7 @@ export function getGemstoneIcon(gemId, tier) {
   return `/images/gemstones/${gemId.toUpperCase()}_${tier.toUpperCase()}.webp`;
 }
 
-// Reforge stone icons, added manually (not in the bundled resource-pack subset) - falls back to CATEGORY_ICONS.Reforges if missing.
+// Reforge stone art from the Hypixel resource pack - callers fall back to CATEGORY_ICONS.Reforges if missing.
 export function getReforgeStoneIcon(stoneId) {
   if (!stoneId) return null;
   return `/images/reforgestones/${stoneId.toLowerCase()}.webp`;
@@ -63,7 +63,7 @@ export const CATEGORY_ICONS = {
   Gemstones: '/images/gemstones/RUBY_PERFECT.webp',
   Books: '/images/vanilla/Book.webp',
   Modifiers: '/images/vanilla/Recombobulator_3000.webp',
-  Reforges: '/images/vanilla/Luxurious_Spool.webp',
+  Reforges: '/images/skyblock/LUXURIOUS_SPOOL.webp',
   'Item Upgrades': '/images/vanilla/Dragon_Essence.webp',
   Special: '/images/vanilla/Nether_Star.webp',
   Clean: '/images/vanilla/Sponge.webp',

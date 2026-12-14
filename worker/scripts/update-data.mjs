@@ -50,8 +50,6 @@ rmSync(checkoutDir, { recursive: true, force: true });
 step('apply-leather-armor-colors.mjs', () => runNode('apply-leather-armor-colors.mjs'));
 step('apply-hypixel-textures.mjs', () => runNode('apply-hypixel-textures.mjs'));
 step('apply-skull-head-icons.mjs', () => runNode('apply-skull-head-icons.mjs'));
-step('apply-armor-reforge-stone-skulls.mjs', () => runNode('apply-armor-reforge-stone-skulls.mjs'));
-step('apply-equipment-reforge-stone-skulls.mjs', () => runNode('apply-equipment-reforge-stone-skulls.mjs'));
 
 // Last, after every step that can write an icon: the steps above emit PNG because that's what
 // their sources hand them, and lib/icons.js addresses all of it as WebP.

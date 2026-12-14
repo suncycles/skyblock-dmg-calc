@@ -2263,6 +2263,18 @@ try {
     assert.ok(line && line.value === 0 && line.dungeonizedValue === 0 && line.masterDungeonizedValue > 0, 'breakdown line carries the Master amount only');
   });
 
+  // Names are compared against the directory listing, not existsSync: macOS ignores case, Pages doesn't.
+  await check('Every catalog item has an icon file', async () => {
+    const { getManualIcon, getSkyblockIcon, getWeaponIcon } = await server.ssrLoadModule('/src/lib/icons.js');
+    const files = new Set(['manual', 'skyblock', 'vanilla'].flatMap((dir) =>
+      readdirSync(new URL(`../public/images/${dir}`, import.meta.url)).map((file) => `/images/${dir}/${file}`)));
+    const missing = ['weapons', 'armor', 'equipment', 'petItems', 'powerStones'].flatMap((name) =>
+      JSON.parse(readFileSync(new URL(`../../worker/src/data/${name}.json`, import.meta.url), 'utf8'))
+        .filter((item) => ![getManualIcon(item.id), getSkyblockIcon(item.id), getWeaponIcon(item.material)].some((icon) => files.has(icon)))
+        .map((item) => item.id));
+    assert.deepEqual(missing, []);
+  });
+
   await check('Share link decoding is capped and leaves no unhandled rejections', async () => {
     const realFetch = globalThis.fetch;
     let unhandled = 0;

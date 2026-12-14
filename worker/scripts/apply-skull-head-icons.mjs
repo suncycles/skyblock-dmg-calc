@@ -4,9 +4,6 @@
  * item that pass found no texture for AND that is a "minecraft:skull" (custom player-head) item,
  * plus every pet, which has no bundled catalog to match against.
  *
- * Equipment (Necklace/Cloak/Belt/Gloves) is entirely skull items with no resource-pack entries, so
- * all of it comes through this pass.
- *
  * The pack has no render for these because they are custom skins referenced through SkullOwner in
  * the item's own NBT rather than resource-pack-overridden vanilla textures. That NBT is what
  * Hypixel's own UI renders, so this extracts the skin texture and renders a head icon through
