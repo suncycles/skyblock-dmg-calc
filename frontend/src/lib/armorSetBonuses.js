@@ -154,17 +154,23 @@ export const REAPER_ARMOR_SLOTS = ['chestplate', 'leggings', 'boots'];
 export const REAPER_ARMOR_SET = ['REAPER_CHESTPLATE', 'REAPER_LEGGINGS', 'REAPER_BOOTS'];
 export const REAPER_ARMOR_UNDEAD_PERCENT = 100;
 
-// Wolf Slayer armor. Pooch Sword's Pack Mentality ("+100% Damage against Wolves when wearing a full
-// set of Armor of the Pack or Mastiff Armor") is its own 2x, user-confirmed - see damageSources.js.
+// Wolf Slayer armor. A wolf sword's Pack Mentality ("Deal +X% Damage against wolves when wearing a
+// full set of Armor of the Pack, Mastiff Armor or Wolfhound Armor") is its own multiplier, the
+// same size as the sword's wolf bonus - see damageSources.js's WOLF_DAMAGE_MULTIPLIERS.
 export const ARMOR_OF_THE_PACK_SET = ['HELMET_OF_THE_PACK', 'CHESTPLATE_OF_THE_PACK', 'LEGGINGS_OF_THE_PACK', 'BOOTS_OF_THE_PACK'];
 export const MASTIFF_SET = ['MASTIFF_HELMET', 'MASTIFF_CHESTPLATE', 'MASTIFF_LEGGINGS', 'MASTIFF_BOOTS'];
+export const WOLFHOUND_SET = ['WOLFHOUND_HELMET', 'WOLFHOUND_CHESTPLATE', 'WOLFHOUND_LEGGINGS', 'WOLFHOUND_BOOTS'];
 export const PACK_MENTALITY_SETS = [
   { name: 'Armor of the Pack', ids: ARMOR_OF_THE_PACK_SET },
   { name: 'Mastiff Armor', ids: MASTIFF_SET },
+  { name: 'Wolfhound Armor', ids: WOLFHOUND_SET },
 ];
-export const PACK_MENTALITY_MULTIPLIER = 2;
-// Mastiff's Absolute Unit: "+1 Crit Damage per 2 Defense" with the player's Defense capped at 300.
-export const ABSOLUTE_UNIT_SETS = [{ name: 'Mastiff Armor', ids: MASTIFF_SET, defenseCap: 300 }];
+// Absolute Unit: "+1 Crit Damage per 2 Defense" with the player's Defense capped per set.
+export const ABSOLUTE_UNIT_SETS = [
+  { name: 'Armor of the Pack', ids: ARMOR_OF_THE_PACK_SET, defenseCap: 200 },
+  { name: 'Mastiff Armor', ids: MASTIFF_SET, defenseCap: 300 },
+  { name: 'Wolfhound Armor', ids: WOLFHOUND_SET, defenseCap: 400 },
+];
 
 // Challenger's/Mythos Armor+Equipment's "Mythos' Might" ability: real lore says "Grants 2x this
 // armor's/equipment's stats while in The Hub during Diana's Mythological Ritual" - a Hub-only,

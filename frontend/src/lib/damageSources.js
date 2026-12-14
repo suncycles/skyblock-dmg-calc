@@ -29,7 +29,6 @@ import {
   MONSTER_RAIDER_MULTIPLIER,
   SKELETON_MASTER_SET,
   PACK_MENTALITY_SETS,
-  PACK_MENTALITY_MULTIPLIER,
   ABSOLUTE_UNIT_SETS,
   SKELETON_MASTER_PER_PIECE_MULTIPLIER,
   SKELETON_MASTER_FULL_SET_MULTIPLIER,
@@ -84,7 +83,7 @@ import {
   applyTierBoost,
 } from './petData';
 import { parsePetItemStatBoost, applyPetItemStatBoost } from './petItemEffects';
-import { combinePlayerDefense } from './playerDefense';
+import { combinePlayerDefense, computeAccessoryDefense } from './playerDefense';
 import { fetchNeuItem } from './neuItems';
 import {
   computeCombatLevelBonus,
@@ -101,6 +100,14 @@ import {
   BASE_CRIT_DAMAGE,
 } from './playerStats';
 import { computeAccessoryTotalStats } from './accessoryPowers';
+import {
+  withFraggedBaseIds,
+  SLAYER_BOSS_MOBS,
+  SLAYER_MINIBOSS_MOBS,
+  ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+  VENGEFUL_MONARCH_ID,
+  VENGEFUL_MONARCH_SLAYER_BOSS_BONUS,
+} from './slayerGear';
 import { ENCHANT_ID_MOB_TYPES } from './mobTypes';
 import {
   GOD_POTION_STRENGTH_POTION,
@@ -271,11 +278,11 @@ const WITHER_BLADE_WEAPON_IDS = new Set(['HYPERION', 'ASTRAEA', 'VALKYRIE', 'SCY
 // weaponBonusConditional treatment - equivalent while it is the only source.
 const NECRON_BLADE_WITHER_DAMAGE_PERCENT = 50;
 
-// Pooch Sword's "+200% Damage against Wolves" applies as a flat 2x rather than the 3x its text
-// implies, so it sits in the multiplicative bucket; Shaman Sword's "+100%" is a flat 2x too
-// (user-confirmed). "Wolves" covers the whole wolf family, the same list as mobModelIcons.json's
-// wolf.webp mapping.
-const WOLF_DAMAGE_MULTIPLIERS = { POOCH_SWORD: 2, SHAMAN_SWORD: 2 };
+// The wolf swords' "+X% Damage to Wolves", each a flat multiplier (user-confirmed 2026-12-13:
+// Pooch's +150% is 2.5x, Shaman's +100% 2x, Edible Mace's +50% 1.5x). Pack Mentality is a second
+// multiplier of the same size with a full Pack, Mastiff or Wolfhound set. "Wolves" covers the whole
+// wolf family, the same list as mobModelIcons.json's wolf.webp mapping.
+const WOLF_DAMAGE_MULTIPLIERS = { POOCH_SWORD: 2.5, SHAMAN_SWORD: 2, EDIBLE_MACE: 1.5 };
 const WOLF_FAMILY_MOBS = [
   'Glacite Mutt',
   'Howling Spirit',
@@ -649,11 +656,10 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
   // their totals are diffed against the base totals and a missing input would show up as a delta.
   const { potatoBookDoubled, blingArmorPercent } = petItemStatContext(loadout.pet, itemData);
 
-  // The armor half of the player's Defense (lib/playerDefense.js) - never displayed, and read by
-  // exactly one thing: Ankylosaurus's Armored Tank. Summed off the totals this loop already
-  // computes rather than by a second pass over the four pieces, which every Optimizer candidate
-  // would have paid for.
-  out.armorDefense = 0;
+  // The gear half of the player's Defense (lib/playerDefense.js) - never displayed, and read by
+  // Ankylosaurus's Armored Tank and Absolute Unit. Summed off the totals this loop already computes
+  // rather than by a second pass over every piece, which every Optimizer candidate would pay for.
+  out.gearDefense = 0;
 
   for (const slot of GEAR_SLOTS) {
     const equipped = loadout[slot];
@@ -669,8 +675,20 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
       maxedCollectionsCount,
       essencePerks,
     });
-    // Armor only: equipment and accessories carry Defense too.
-    if (ARMOR_SLOTS.includes(slot)) out.armorDefense += totals.defense?.nonDungeonStarred || 0;
+    if (slot !== 'weapon') out.gearDefense += totals.defense?.nonDungeonStarred || 0;
+    // Vengeful Monarch Necklace raises every stat on the piece by 50% against a Slayer Boss
+    // (user-confirmed: reforge, gemstones and enchants like The One too). finalDamage.js's
+    // selectBaseStats adds this extra half once the target is known, as it does Final
+    // Destination's Ender-only stats.
+    if (equipped.item.id === VENGEFUL_MONARCH_ID) {
+      const bonus = (value) => value * VENGEFUL_MONARCH_SLAYER_BOSS_BONUS;
+      out.slayerBossStats = { normal: {}, dungeonized: {}, master: {} };
+      for (const statKey of TRACKED_STATS) {
+        out.slayerBossStats.normal[statKey] = bonus(totals[statKey].nonDungeonStarred);
+        out.slayerBossStats.dungeonized[statKey] = bonus(totals[statKey].dungeonStarred);
+        out.slayerBossStats.master[statKey] = bonus(totals[statKey].masterStarred);
+      }
+    }
     for (const statKey of TRACKED_STATS) {
       const t = totals[statKey];
       // dungeonStarred/masterStarred fall back to nonDungeonStarred itself when the item isn't
@@ -1310,7 +1328,8 @@ export async function collectDamageSources(
 ) {
   // A held Tier Boost raises the pet's rarity. Resolved once here, so every pet read below - its
   // stat curve, rarity-gated perks, lore, and the petEntriesCache key - sees the boosted rarity.
-  loadout = { ...loadout, pet: applyTierBoost(loadout.pet, itemData) };
+  // Fragged gear is read under its base item's id - see lib/slayerGear.js.
+  loadout = withFraggedBaseIds({ ...loadout, pet: applyTierBoost(loadout.pet, itemData) });
   const out = {
     // Applies in every mode: the Debuffs tile is shown whether or not the Dungeon toggle is on, and a
     // visible control that silently did nothing outside a dungeon would be a trap.
@@ -1390,7 +1409,7 @@ export async function collectDamageSources(
   // scope has. Deliberately never added to baseStats - Defense itself is invisible to the user.
   // Absolute Unit caps the player's Defense, and Armored Tank reads the capped number.
   const absoluteUnitSet = ABSOLUTE_UNIT_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
-  out.playerDefense = Math.min(combinePlayerDefense(out.armorDefense, playerStats, attributes, godPotionActive), absoluteUnitSet?.defenseCap ?? Infinity);
+  out.playerDefense = Math.min(combinePlayerDefense(out.gearDefense + computeAccessoryDefense(loadout.accessory), playerStats, attributes, godPotionActive), absoluteUnitSet?.defenseCap ?? Infinity);
   if (loadout.pet?.item?.petId === 'ANKYLOSAURUS') {
     const armoredTank = computeAnkylosaurusStrength(out.playerDefense, out.petOtherNums);
     addBaseStat(out, 'strength', armoredTank, 'Ankylosaurus (Armored Tank)');
@@ -1602,15 +1621,27 @@ export async function collectDamageSources(
         conditionLabel: 'Wolves',
       });
     }
-    const packMentalitySet = equipped.item.id === 'POOCH_SWORD' && PACK_MENTALITY_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
+    const packMentalitySet = wolfMultiplier && PACK_MENTALITY_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
     if (packMentalitySet) {
       out.multiplicative.push({
-        id: 'pooch-sword-pack-mentality',
+        id: `${equipped.item.id.toLowerCase().replace(/_/g, '-')}-pack-mentality`,
         label: `Pack Mentality (${packMentalitySet.name})`,
         source: slotLabel,
-        value: PACK_MENTALITY_MULTIPLIER,
+        value: wolfMultiplier,
         condition: WOLF_FAMILY_MOBS.join(', '),
         conditionLabel: 'Wolves',
+      });
+    }
+
+    // Annihilation Cloak's Unrelenting Destruction.
+    if (equipped.item.id === 'ANNIHILATION_CLOAK') {
+      out.multiplicative.push({
+        id: 'annihilation-cloak-slayer-damage',
+        label: `${itemLabel} (Unrelenting Destruction)`,
+        source: slotLabel,
+        value: ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+        condition: [...SLAYER_BOSS_MOBS, ...SLAYER_MINIBOSS_MOBS].join(', '),
+        conditionLabel: 'Slayer Bosses and Minibosses',
       });
     }
 

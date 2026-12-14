@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isUltimateEnchant } from '../lib/enchantEffects';
 import { computeTotalTuningPoints } from '../lib/accessoryPowers';
 import { ATTRIBUTE_IDS, getAttributeMaxLevel } from '../lib/attributes';
 import { MAX_MASTER_STARS, MASTER_STAR_MIN_BASE_STARS, getMaxStarsForItem } from '../lib/starring';
-import { buildSlotEntry } from '../lib/slotSelection';
+import { buildSlotEntry, refreshGearFromCatalog } from '../lib/slotSelection';
 import { emptyModifiers, emptyPetModifiers, emptyAccessoryModifiers } from '../lib/defaultModifiers';
 import { INFERNAL_CRIMSON_MAX_STACKS } from '../lib/armorSetBonuses';
 import { getMaxPetLevel, SHINING_SCALES_MAX_GOLD_COLLECTION, MAX_GOLDEN_DRAGON_BANK_COINS } from '../lib/petData';
@@ -551,6 +551,18 @@ export function BuildProvider({ children }) {
   const canUndo = undoStackRef.current.length > 0;
   const canRedo = redoStackRef.current.length > 0;
 
+  // The loadout holds its own item copies, so gear slots are re-read whenever the catalog changes
+  // (lib/slotSelection.js's refreshGearFromCatalog). Not an edit the user made, so it skips the
+  // undo history.
+  useEffect(() => {
+    if (!itemData.weapons.length) return;
+    const next = refreshGearFromCatalog(loadoutRef.current, itemData);
+    if (next === loadoutRef.current) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    loadoutRef.current = next;
+    setLoadoutRaw(next);
+  }, [itemData]);
+
   // Doesn't need to trigger re-renders (only ever read at selectItem time), so a ref instead of
   // state - keeps removeSlot/selectItem's useCallback deps stable.
   const lastGearModifiersRef = useRef(loadInitialLastGearModifiers());
@@ -950,14 +962,6 @@ export function BuildProvider({ children }) {
   const setTamingLevel = useCallback((value) => {
     setPlayerStats((prev) => {
       const next = { ...prev, tamingLevel: value };
-      localStorage.setItem(PLAYER_STATS_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const setWolfSlayerLevel = useCallback((value) => {
-    setPlayerStats((prev) => {
-      const next = { ...prev, wolfSlayerLevel: value };
       localStorage.setItem(PLAYER_STATS_KEY, JSON.stringify(next));
       return next;
     });
@@ -1754,7 +1758,6 @@ export function BuildProvider({ children }) {
         setForagingLevel,
         setCatacombsLevel,
         setTamingLevel,
-        setWolfSlayerLevel,
         setTarantulaSlayerLevel,
         setBlazeSlayerLevel,
         setAlchemyLevel,

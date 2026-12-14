@@ -184,6 +184,17 @@ export const STONE_POWERS = [
     uniqueBonus: { bonus_attack_speed: 3, ferocity: 3 },
   },
   {
+    // Sven T5. Diamond Flesh's lore: +231.41 Defense at 250 Accessory Power, the 9.642 scale times 24.
+    id: 'LABGROWN',
+    name: 'Labgrown',
+    type: STONE_POWER,
+    requirement: 'Combat XX',
+    sourceItemId: 'DIAMOND_FLESH',
+    sourceName: 'Diamond Flesh',
+    baseStats: { defense: 24 },
+    uniqueBonus: { true_defense: 10 },
+  },
+  {
     id: 'SANGUISUGE',
     name: 'Sanguisuge',
     type: STONE_POWER,
@@ -240,7 +251,8 @@ export const STONE_POWERS = [
     requirement: 'Combat XX',
     sourceItemId: 'FURBALL',
     sourceName: 'Furball',
-    baseStats: { speed: 0.6, strength: 7.2, crit_damage: 8.4, bonus_attack_speed: 2.15 },
+    // Sven T5's split (user-confirmed): 30% Attack Speed, 20% Defense, 40% Crit Damage, 10% Strength.
+    baseStats: { strength: 2.4, crit_damage: 9.6, defense: 4.8, bonus_attack_speed: 2.15 },
     uniqueBonus: { strength: 15, crit_damage: 15 },
   },
   {

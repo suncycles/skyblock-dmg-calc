@@ -4,7 +4,7 @@ import { getGearType } from './gearType';
 import { computeGemstoneStatBonuses } from './gemstones';
 import { computeReforgeStatBonus } from './reforges';
 import { ART_OF_WAR_STAT_BONUS, ART_OF_PEACE_STAT_BONUS, computeBooksStatBonus } from './books';
-import { computeSpecialStatBonus, computeDaedalusTamingBonus, computeWolfSlayerLevelBonus } from './specialWeapons';
+import { computeSpecialStatBonus, computeDaedalusTamingBonus } from './specialWeapons';
 import { computeWitherBladeCatacombsBonus } from './witherBladeBonuses';
 import { PER_STAR_PERCENT, parseBaseStatValue } from './starring';
 import { computeCatacombsBoostPercent, computeAbilityDamageCatacombsBoostPercent, ABILITY_STYLE_BOOST_STAT_KEYS } from './dungeonize';
@@ -83,13 +83,13 @@ function round1(n) {
   return Math.round(n * 10) / 10;
 }
 
-// ctx: { catacombsLevel, tamingLevel, wolfSlayerLevel, chimeraBonus, generalsMedallionDigits,
+// ctx: { catacombsLevel, tamingLevel, chimeraBonus, generalsMedallionDigits,
 //        manticoreClawBonus, potatoBookDoubled, maxedCollectionsCount, blingArmorPercent }
 //   (potatoBookDoubled/blingArmorPercent come from lib/petData.js's petItemStatContext)
 // Returns, per STAT_LABELS key:
 //   pristine    - the item's own unmodified lore value (0 if it has no such line).
 //   hiddenBase  - pristine + gemstones + reforge + books + Art of War/Peace + special (Midas
-//                 Sword/David's Cloak) + Wither Blade + Daedalus Taming + Wolf Slayer + Chimera +
+//                 Sword/David's Cloak) + Wither Blade + Daedalus Taming + Chimera +
 //                 Manticore Claw + enchant stat bonuses. NEVER shown directly.
 //   nonDungeonStarred / dungeonStarred / masterStarred - the three SHOWN totals. dungeonStarred/
 //   masterStarred equal nonDungeonStarred whenever the item's own modifiers.dungeonized is false
@@ -102,7 +102,6 @@ export async function computeItemStatTotals(item, modifiers, itemData, ctx = {})
   const {
     catacombsLevel = 0,
     tamingLevel = 0,
-    wolfSlayerLevel = 0,
     chimeraBonus,
     generalsMedallionDigits = 0,
     manticoreClawBonus,
@@ -125,7 +124,6 @@ export async function computeItemStatTotals(item, modifiers, itemData, ctx = {})
   const specialBonus = computeSpecialStatBonus(item.id, modifiers.special);
   const witherBladeBonus = computeWitherBladeCatacombsBonus(item.id, catacombsLevel);
   const daedalusBonus = computeDaedalusTamingBonus(item.id, tamingLevel);
-  const wolfSlayerBonus = computeWolfSlayerLevelBonus(item.id, wolfSlayerLevel);
   const enchantBonus = await computeEnchantStatBonuses(modifiers, itemData.enchants, maxedCollectionsCount);
 
   const boostPercent = computeCatacombsBoostPercent(catacombsLevel, modifiers.dungeonizeOldCurve, modifiers.stars, generalsMedallionDigits, modifiers.masterStars);
@@ -155,7 +153,6 @@ export async function computeItemStatTotals(item, modifiers, itemData, ctx = {})
       specialBonus,
       witherBladeBonus,
       daedalusBonus,
-      wolfSlayerBonus,
       chimeraBonus,
       manticoreClawBonus,
       enchantBonus,

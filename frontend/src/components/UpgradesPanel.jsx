@@ -12,6 +12,7 @@ import {
   loadOptimizerMode,
   saveOptimizerMode,
   getModeConfig,
+  SLAYER_ATTACK_SPEED_TARGET,
 } from '../lib/optimizer';
 import { buildAccessoryCandidates, buildGenericMpCandidates, evaluateAccessoryCandidates } from '../lib/accessoryOptimizer';
 import { ARMOR_SLOT_LABELS } from '../lib/armorSlots';
@@ -66,9 +67,6 @@ const CATEGORY_COLORS = {
   Collection: '#bef264',
 };
 
-// Reaching 82% Bonus Attack Speed is Slayer's highest priority, shown as context here rather than
-// special-cased into the ranking's sort order.
-const SLAYER_ATTACK_SPEED_TARGET = 82;
 
 const EMPTY_STATE = { status: 'idle', baselineValue: 0, bonusAttackSpeed: 0, slots: {}, otherResults: [] };
 

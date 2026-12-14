@@ -57,15 +57,16 @@ function findStep(apply, type) {
   return (apply || []).find((s) => s.type === type);
 }
 
-// A few enchants' top level is applied by consuming a single-use item rather than a book, so no
-// ENCHANTMENT_<name>_<level> price exists for Ender Slayer 7, Smite 7, Venomous 7 or Bane of
-// Arthropods 7, despite each being obtainable. Venomous 7 has no NEU-REPO item file either - see
-// enchantEffects.js's VENOMOUS_LEVELS.
+// A few enchants' top level is applied by consuming a single-use item rather than a book, so it is
+// priced as that item: Ender Slayer 7, Smite 7, Venomous 7, Bane of Arthropods 7, and Critical 7
+// (Pointy Eye since Sven T5, replacing the old book's price). Venomous 7 has no NEU-REPO item file -
+// see enchantEffects.js's VENOMOUS_LEVELS.
 const SPECIAL_ENCHANT_LEVEL_ITEMS = {
   ender_slayer: { 7: 'ENDSTONE_IDOL' },
   smite: { 7: 'SEVERED_HAND' },
   venomous: { 7: 'FATEFUL_STINGER' },
   bane_of_arthropods: { 7: 'ENSNARED_SNAIL' },
+  critical: { 7: 'POINTY_EYE' },
 };
 
 // Real coin price for one enchant at one level - the single source of truth both this file's own
@@ -75,8 +76,8 @@ const SPECIAL_ENCHANT_LEVEL_ITEMS = {
 // (user-set 2026-10-19). Falls back to the level's own price when tier I has none - The One only
 // exists at IV and V.
 // Levels the Enchanting Table gives for free, so they cost nothing even though their books trade.
-// Smoldering I-V joined the table in 0.27.3.
-const ENCHANTING_TABLE_MAX_LEVEL = { smoldering: 5 };
+// Smoldering I-V joined the table in 0.27.3, Butcher I-V in Sven T5.
+const ENCHANTING_TABLE_MAX_LEVEL = { smoldering: 5, butcher: 5 };
 
 export function enchantPrice(itemPrices, id, level) {
   if (level <= (ENCHANTING_TABLE_MAX_LEVEL[id.toLowerCase()] || 0)) return 0;

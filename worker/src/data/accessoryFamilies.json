@@ -38,7 +38,7 @@
       "RELIC_OF_COINS"
     ],
     "BAIT_RING": [
-      "SPIKED_ATROCITY"
+      "BAIT_ARTIFACT"
     ],
     "BAT_PERSON_RING": [
       "BAT_PERSON_ARTIFACT"
@@ -736,7 +736,8 @@
       "HOTSPOT_RING"
     ],
     "HUNTER_TALISMAN": [
-      "HUNTER_RING"
+      "HUNTER_RING",
+      "ETHOLOGIST_ARTIFACT"
     ],
     "INTIMIDATION_ARTIFACT": [
       "INTIMIDATION_RELIC"
@@ -1601,7 +1602,8 @@
       "WITHER_RELIC"
     ],
     "WOLF_TALISMAN": [
-      "WOLF_RING"
+      "WOLF_RING",
+      "WOLF_ARTIFACT"
     ],
     "ZOMBIE_RING": [
       "ZOMBIE_ARTIFACT"
@@ -1609,6 +1611,64 @@
     "ZOMBIE_TALISMAN": [
       "ZOMBIE_ARTIFACT",
       "ZOMBIE_RING"
+    ],
+    "HUNTER_RING": [
+      "ETHOLOGIST_ARTIFACT"
+    ],
+    "EMERALD_TALISMAN": [
+      "EMERALD_RING",
+      "EMERALD_ARTIFACT"
+    ],
+    "SPIKED_TALISMAN": [
+      "SPIKED_RING",
+      "SPIKED_ATROCITY"
+    ],
+    "SPIKED_RING": [
+      "SPIKED_ATROCITY"
+    ],
+    "BAIT_TALISMAN": [
+      "BAIT_RING",
+      "BAIT_ARTIFACT"
+    ],
+    "EXPERIENCE_RING": [
+      "EXPERIENCE_ARTIFACT"
+    ],
+    "POCKET_LIGHTNING_ROD": [
+      "EXPOSED_POCKET_LIGHTNING_ROD",
+      "WEATHERED_POCKET_LIGHTNING_ROD",
+      "OXIDIZED_POCKET_LIGHTNING_ROD"
+    ],
+    "EXPOSED_POCKET_LIGHTNING_ROD": [
+      "WEATHERED_POCKET_LIGHTNING_ROD",
+      "OXIDIZED_POCKET_LIGHTNING_ROD"
+    ],
+    "WEATHERED_POCKET_LIGHTNING_ROD": [
+      "OXIDIZED_POCKET_LIGHTNING_ROD"
+    ],
+    "FISH_AFFINITY_TALISMAN": [
+      "FISH_AFFINITY_RING",
+      "FISH_AFFINITY_ARTIFACT",
+      "FISH_AFFINITY_RELIC",
+      "FISH_AFFINITY_HEIRLOOM"
+    ],
+    "FISH_AFFINITY_RING": [
+      "FISH_AFFINITY_ARTIFACT",
+      "FISH_AFFINITY_RELIC",
+      "FISH_AFFINITY_HEIRLOOM"
+    ],
+    "FISH_AFFINITY_ARTIFACT": [
+      "FISH_AFFINITY_RELIC",
+      "FISH_AFFINITY_HEIRLOOM"
+    ],
+    "FISH_AFFINITY_RELIC": [
+      "FISH_AFFINITY_HEIRLOOM"
+    ],
+    "WOLF_RING": [
+      "WOLF_ARTIFACT"
+    ],
+    "HASTE_TALISMAN": [
+      "HASTE_RING",
+      "HASTE_ARTIFACT"
     ]
   },
   "talisman_duplicates": {
@@ -2202,7 +2262,7 @@
     },
     "FISH_AFFINITY_TALISMAN": {
       "name": "Fish Affinity Talisman",
-      "rarity": "RARE"
+      "rarity": "COMMON"
     },
     "FRESHLY_BAKED_ARTIFACT": {
       "name": "Freshly Baked Artifact",
@@ -2357,11 +2417,11 @@
       "rarity": "COMMON"
     },
     "HUNTER_RING": {
-      "name": "Hunter Ring",
+      "name": "Ethologist Ring",
       "rarity": "RARE"
     },
     "HUNTER_TALISMAN": {
-      "name": "Hunter Talisman",
+      "name": "Ethologist Talisman",
       "rarity": "UNCOMMON"
     },
     "INFERNAL_KUUDRA_CORE": {
@@ -3291,6 +3351,90 @@
     "ZOMBIE_TALISMAN": {
       "name": "Zombie Talisman",
       "rarity": "COMMON"
+    },
+    "FOUR_LEAF_CLOVER": {
+      "name": "Four-leaf Clover",
+      "rarity": "LEGENDARY"
+    },
+    "AUTOSTEP_TALISMAN": {
+      "name": "Autostep Talisman",
+      "rarity": "COMMON"
+    },
+    "WOLF_ARTIFACT": {
+      "name": "Wolf Artifact",
+      "rarity": "EPIC"
+    },
+    "OXIDIZED_POCKET_LIGHTNING_ROD": {
+      "name": "Oxidized Pocket Lightning Rod",
+      "rarity": "EPIC"
+    },
+    "HASTE_TALISMAN": {
+      "name": "Haste Talisman",
+      "rarity": "UNCOMMON"
+    },
+    "SPIKED_TALISMAN": {
+      "name": "Spiked Talisman",
+      "rarity": "UNCOMMON"
+    },
+    "POCKET_LIGHTNING_ROD": {
+      "name": "Pocket Lightning Rod",
+      "rarity": "COMMON"
+    },
+    "BAIT_TALISMAN": {
+      "name": "Bait Talisman",
+      "rarity": "UNCOMMON"
+    },
+    "SPIKED_RING": {
+      "name": "Spiked Ring",
+      "rarity": "RARE"
+    },
+    "EXPERIENCE_RING": {
+      "name": "Experience Ring",
+      "rarity": "RARE"
+    },
+    "FISH_AFFINITY_RING": {
+      "name": "Fish Affinity Ring",
+      "rarity": "UNCOMMON"
+    },
+    "FISH_AFFINITY_ARTIFACT": {
+      "name": "Fish Affinity Artifact",
+      "rarity": "RARE"
+    },
+    "BAIT_ARTIFACT": {
+      "name": "Bait Artifact",
+      "rarity": "EPIC"
+    },
+    "EMERALD_TALISMAN": {
+      "name": "Emerald Talisman",
+      "rarity": "COMMON"
+    },
+    "FISH_AFFINITY_HEIRLOOM": {
+      "name": "Fish Affinity Heirloom",
+      "rarity": "LEGENDARY"
+    },
+    "SLAYENT_RING": {
+      "name": "Slayen't Ring",
+      "rarity": "EPIC"
+    },
+    "SMELTING_TALISMAN": {
+      "name": "Smelting Talisman",
+      "rarity": "COMMON"
+    },
+    "FISH_AFFINITY_RELIC": {
+      "name": "Fish Affinity Relic",
+      "rarity": "EPIC"
+    },
+    "WEATHERED_POCKET_LIGHTNING_ROD": {
+      "name": "Weathered Pocket Lightning Rod",
+      "rarity": "RARE"
+    },
+    "EXPOSED_POCKET_LIGHTNING_ROD": {
+      "name": "Exposed Pocket Lightning Rod",
+      "rarity": "UNCOMMON"
+    },
+    "ETHOLOGIST_ARTIFACT": {
+      "name": "Ethologist Artifact",
+      "rarity": "EPIC"
     }
   },
   "max_upgrade_talismans": {
@@ -3482,10 +3626,6 @@
       "name": "Fire Talisman",
       "rarity": "COMMON"
     },
-    "FISH_AFFINITY_TALISMAN": {
-      "name": "Fish Affinity Talisman",
-      "rarity": "RARE"
-    },
     "FRESHLY_BAKED_HEIRLOOM": {
       "name": "Freshly Baked Heirloom",
       "rarity": "LEGENDARY"
@@ -3556,10 +3696,6 @@
     },
     "HOTSPOT_ARTIFACT": {
       "name": "Hotspot Artifact",
-      "rarity": "RARE"
-    },
-    "HUNTER_RING": {
-      "name": "Hunter Ring",
       "rarity": "RARE"
     },
     "INFERNAL_KUUDRA_CORE": {
@@ -3914,10 +4050,6 @@
       "name": "Wolf Paw",
       "rarity": "UNCOMMON"
     },
-    "WOLF_RING": {
-      "name": "Wolf Ring",
-      "rarity": "RARE"
-    },
     "WOOD_TALISMAN": {
       "name": "Wood Affinity Talisman",
       "rarity": "UNCOMMON"
@@ -3925,6 +4057,42 @@
     "ZOMBIE_ARTIFACT": {
       "name": "Zombie Artifact",
       "rarity": "RARE"
+    },
+    "ETHOLOGIST_ARTIFACT": {
+      "name": "Ethologist Artifact",
+      "rarity": "EPIC"
+    },
+    "BAIT_ARTIFACT": {
+      "name": "Bait Artifact",
+      "rarity": "EPIC"
+    },
+    "OXIDIZED_POCKET_LIGHTNING_ROD": {
+      "name": "Oxidized Pocket Lightning Rod",
+      "rarity": "EPIC"
+    },
+    "FISH_AFFINITY_HEIRLOOM": {
+      "name": "Fish Affinity Heirloom",
+      "rarity": "LEGENDARY"
+    },
+    "WOLF_ARTIFACT": {
+      "name": "Wolf Artifact",
+      "rarity": "EPIC"
+    },
+    "AUTOSTEP_TALISMAN": {
+      "name": "Autostep Talisman",
+      "rarity": "COMMON"
+    },
+    "FOUR_LEAF_CLOVER": {
+      "name": "Four-leaf Clover",
+      "rarity": "LEGENDARY"
+    },
+    "SLAYENT_RING": {
+      "name": "Slayen't Ring",
+      "rarity": "EPIC"
+    },
+    "SMELTING_TALISMAN": {
+      "name": "Smelting Talisman",
+      "rarity": "COMMON"
     }
   },
   "perfect_gemstone_rarity_upgrades": {
@@ -3967,11 +4135,35 @@
     "INFINIPOT"
   ],
   "beastslayers_codex_stats": {
-    "COMMON": {"strength": 1},
-    "UNCOMMON": {"strength": 2, "intelligence": 1},
-    "RARE": {"strength": 3, "intelligence": 2, "crit_damage": 1},
-    "EPIC": {"strength": 4, "intelligence": 3, "crit_damage": 2, "ability_damage": 1},
-    "LEGENDARY": {"strength": 5, "intelligence": 4, "crit_damage": 3, "ability_damage": 2},
-    "MYTHIC": {"strength": 6, "intelligence": 5, "crit_damage": 4, "ability_damage": 3}
+    "COMMON": {
+      "strength": 1
+    },
+    "UNCOMMON": {
+      "strength": 2,
+      "intelligence": 1
+    },
+    "RARE": {
+      "strength": 3,
+      "intelligence": 2,
+      "crit_damage": 1
+    },
+    "EPIC": {
+      "strength": 4,
+      "intelligence": 3,
+      "crit_damage": 2,
+      "ability_damage": 1
+    },
+    "LEGENDARY": {
+      "strength": 5,
+      "intelligence": 4,
+      "crit_damage": 3,
+      "ability_damage": 2
+    },
+    "MYTHIC": {
+      "strength": 6,
+      "intelligence": 5,
+      "crit_damage": 4,
+      "ability_damage": 3
+    }
   }
 }

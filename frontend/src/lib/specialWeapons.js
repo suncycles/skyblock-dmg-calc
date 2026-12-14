@@ -17,17 +17,6 @@ export function computeDaedalusTamingBonus(itemId, tamingLevel) {
   return { damage: rate * tamingLevel };
 }
 
-// "+X Damage per Wolf Slayer level": Pooch Sword's lore states +20/level outright, and Shaman
-// Sword carries the same mechanic at +10/level though its lore mentions only a Wolf Slayer 3 gate.
-// Pooch's wolf-mob multiplier is hardcoded separately in lib/damageSources.js.
-const WOLF_SLAYER_DAMAGE_PER_LEVEL = { POOCH_SWORD: 20, SHAMAN_SWORD: 10 };
-
-export function computeWolfSlayerLevelBonus(itemId, wolfSlayerLevel) {
-  const rate = WOLF_SLAYER_DAMAGE_PER_LEVEL[itemId];
-  if (!rate || !wolfSlayerLevel) return {};
-  return { damage: rate * wolfSlayerLevel };
-}
-
 export const SPECIAL_WEAPON_CONFIG = {
   // Real max combined Bestiary tier count across every trackable Mythological mob is 230.
   DAEDALUS_AXE: {

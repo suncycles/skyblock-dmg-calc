@@ -245,6 +245,9 @@ for (const file of files) {
     category = MANUAL_CATEGORY_OVERRIDES[raw.internalname];
   }
   if (!category) continue;
+  // Sven T5 relabeled Slayer weapons "SLAYER SWORD". Nothing in the app treats them apart from a
+  // Sword (enchants, reforges and weapon families all key on SWORD), so the prefix is dropped.
+  category = category.replace(/^SLAYER /, '');
 
   const isWeapon = WEAPON_TYPES.some((t) => category.endsWith(t));
   const isArmor = !isWeapon && ARMOR_TYPES.some((t) => category.endsWith(t));

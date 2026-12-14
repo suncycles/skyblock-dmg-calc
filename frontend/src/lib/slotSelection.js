@@ -64,6 +64,24 @@ export function trimItemForSlot(slot, item) {
   };
 }
 
+// A loadout keeps its own copy of each item, so a catalog update (a NEU-REPO ingest) would leave a
+// saved build on the old stats. Re-reads every gear slot from the catalog, keeping its modifiers;
+// returns the same object when nothing changed.
+const GEAR_LISTS = ['weapons', 'armor', 'equipment'];
+export function refreshGearFromCatalog(loadout, itemData) {
+  let next = loadout;
+  for (const [slot, entry] of Object.entries(loadout || {})) {
+    if (slot === PET_SLOT || slot === ACCESSORY_SLOT || !entry?.item?.id) continue;
+    const fresh = GEAR_LISTS.map((list) => itemData?.[list]?.find((item) => item.id === entry.item.id)).find(Boolean);
+    if (!fresh) continue;
+    const record = trimItemForSlot(slot, fresh);
+    if (JSON.stringify(record) === JSON.stringify(entry.item)) continue;
+    if (next === loadout) next = { ...loadout };
+    next[slot] = { ...entry, item: record };
+  }
+  return next;
+}
+
 // The modifiers a gear slot ends up with after equipping `item`.
 //
 // `carried` is whatever modifiers should be inherited - the remove-then-repick stash in the live

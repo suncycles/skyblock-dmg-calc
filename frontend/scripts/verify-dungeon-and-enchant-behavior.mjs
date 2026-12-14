@@ -1968,8 +1968,10 @@ try {
     }
   });
 
-  // 50m. Wolf Slayer gear, user-confirmed: Shaman Sword's flat 2x against wolves, Pooch Sword's Pack
-  // Mentality as its own 2x with a full Pack or Mastiff set, and Mastiff's Absolute Unit.
+  // 50m. Wolf Slayer gear, user-confirmed 2026-12-13: Pooch Sword 2.5x, Shaman Sword 2x and Edible
+  // Mace 1.5x against wolves, Pack Mentality a second multiplier of the same size with a full Pack,
+  // Mastiff or Wolfhound set, and each set's Absolute Unit (+1 Crit Damage per 2 Defense, Defense
+  // capped at 200/300/400). Defense counts equipment and the Accessory Power, Labgrown included.
   await check('Wolf Slayer gear bonuses', async () => {
     const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
     const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
@@ -1978,26 +1980,39 @@ try {
     const collect = (loadout, opts = {}) => damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, ...opts });
     const byId = (s, id) => s.multiplicative.find((e) => e.id === id);
 
-    const shaman = await collect({ weapon: gear('SHAMAN_SWORD', 'SWORD') });
-    assert.equal(byId(shaman, 'shaman-sword-wolf-damage')?.value, 2);
-    assert.equal(byId(shaman, 'shaman-sword-wolf-damage').conditionLabel, 'Wolves');
+    for (const [id, value] of [['POOCH_SWORD', 2.5], ['SHAMAN_SWORD', 2], ['EDIBLE_MACE', 1.5]]) {
+      const key = id.toLowerCase().replace(/_/g, '-');
+      const alone = await collect({ weapon: gear(id, 'SWORD') });
+      assert.equal(byId(alone, `${key}-wolf-damage`)?.value, value, `${id} vs wolves`);
+      assert.equal(byId(alone, `${key}-wolf-damage`).conditionLabel, 'Wolves');
+      assert.equal(byId(alone, `${key}-pack-mentality`), undefined, 'no set, no Pack Mentality');
+      for (const armorSet of [armorSetBonuses.ARMOR_OF_THE_PACK_SET, armorSetBonuses.MASTIFF_SET, armorSetBonuses.WOLFHOUND_SET]) {
+        assert.equal(byId(await collect({ weapon: gear(id, 'SWORD'), ...set(armorSet) }), `${key}-pack-mentality`)?.value, value, `${id} Pack Mentality with ${armorSet[0]}`);
+      }
+    }
+    const fragged = await collect({ weapon: gear('STARRED_POOCH_SWORD', 'SWORD'), ...set(armorSetBonuses.WOLFHOUND_SET) });
+    assert.equal(byId(fragged, 'pooch-sword-pack-mentality')?.value, 2.5, 'Fragged Pooch keeps both');
+    assert.equal(byId(await collect({ weapon: gear('ASPECT_OF_THE_END', 'SWORD'), ...set(armorSetBonuses.MASTIFF_SET) }), 'aspect-of-the-end-pack-mentality'), undefined, 'wolf swords only');
 
-    const pooch = gear('POOCH_SWORD', 'SWORD');
-    assert.equal(byId(await collect({ weapon: pooch }), 'pooch-sword-wolf-damage')?.value, 2, "Pooch's own 2x is unchanged");
-    assert.equal(byId(await collect({ weapon: pooch }), 'pooch-sword-pack-mentality'), undefined, 'no set, no Pack Mentality');
-    assert.equal(byId(await collect({ weapon: pooch, ...set(armorSetBonuses.ARMOR_OF_THE_PACK_SET) }), 'pooch-sword-pack-mentality')?.value, 2);
-    assert.equal(byId(await collect({ weapon: pooch, ...set(armorSetBonuses.MASTIFF_SET) }), 'pooch-sword-pack-mentality')?.value, 2);
-    assert.equal(byId(await collect({ weapon: gear('SHAMAN_SWORD', 'SWORD'), ...set(armorSetBonuses.MASTIFF_SET) }), 'pooch-sword-pack-mentality'), undefined, 'Pooch Sword only');
-
-    // God Potion's 66 Defense: +33 Crit Damage. 500 more Defense on the helmet: capped at 300, +150.
+    // God Potion's 66 Defense: +33 Crit Damage on every set. 500 more Defense on the helmet: capped.
     const bare = await collect({}, { godPotionActive: true });
-    const mastiff = await collect(set(armorSetBonuses.MASTIFF_SET), { godPotionActive: true });
-    assert.equal(mastiff.baseStats.crit_damage - bare.baseStats.crit_damage, 33);
-    const tank = await collect(set(armorSetBonuses.MASTIFF_SET, ['§7Defense: §a+500']), { godPotionActive: true });
-    assert.equal(tank.playerDefense, 300, 'Absolute Unit caps Defense at 300');
-    assert.equal(tank.baseStats.crit_damage - bare.baseStats.crit_damage, 150);
-    const pack = await collect(set(armorSetBonuses.ARMOR_OF_THE_PACK_SET), { godPotionActive: true });
-    assert.equal(pack.baseStats.crit_damage, bare.baseStats.crit_damage, 'live Armor of the Pack has no Absolute Unit');
+    for (const [armorSet, cap] of [[armorSetBonuses.ARMOR_OF_THE_PACK_SET, 200], [armorSetBonuses.MASTIFF_SET, 300], [armorSetBonuses.WOLFHOUND_SET, 400]]) {
+      const worn = await collect(set(armorSet), { godPotionActive: true });
+      assert.equal(worn.baseStats.crit_damage - bare.baseStats.crit_damage, 33, `${armorSet[0]} Absolute Unit`);
+      const tank = await collect(set(armorSet, ['§7Defense: §a+500']), { godPotionActive: true });
+      assert.equal(tank.playerDefense, cap, `${armorSet[0]} caps Defense at ${cap}`);
+      assert.equal(tank.baseStats.crit_damage - bare.baseStats.crit_damage, cap / 2);
+    }
+    // A cloak's Defense and Labgrown's (24 x 9.642 at 250 Accessory Power) count toward it.
+    const withAccessories = await collect(
+      {
+        ...set(armorSetBonuses.WOLFHOUND_SET),
+        cloak: gear('TEST_CLOAK', 'CLOAK', ['§7Defense: §a+100']),
+        accessory: { item: { id: 'LABGROWN', name: 'Labgrown' }, modifiers: { ...defaults.emptyAccessoryModifiers(), magicalPower: 250 } },
+      },
+      { godPotionActive: true },
+    );
+    assert.ok(Math.abs(withAccessories.playerDefense - (66 + 100 + 231.41)) < 0.05, `cloak and Labgrown Defense count, got ${withAccessories.playerDefense}`);
   });
 
   // 50n. Coldfused's Wisp bonus (+75 Strength, +55 Crit Damage) applies with no Wisp pet, on top of
@@ -2052,6 +2067,118 @@ try {
     assert.equal(after.collections.find((c) => c.id === 'WHEAT').amount, 100000);
     assert.equal(applyResult.applyResultToState(after, row, {}), after, 'an already maxed collection is not counted twice');
     assert.equal(before.collections[1].amount, 90000, 'apply stays pure');
+  });
+
+  // 50p. Sven T5 gear (lib/slayerGear.js): Fragged gear reads as its base, keeps its Potato Books and
+  // stars, Annihilation Cloak's 1.05x, Vengeful Monarch's +50% against a Slayer Boss, Itchy's new
+  // split and Labgrown, Butcher and Critical VII pricing, and the catalog refresh for saved builds.
+  await check('Sven T5 gear', async () => {
+    const slayerGear = await server.ssrLoadModule('/src/lib/slayerGear.js');
+    const slotSelection = await server.ssrLoadModule('/src/lib/slotSelection.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const accessoryPowers = await server.ssrLoadModule('/src/lib/accessoryPowers.js');
+    const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+    const item = (id, category, tier, lore) => ({ id, name: id, material: 'STONE', category, tier, lore });
+    const gear = (entry) => ({ item: entry, modifiers: defaults.emptyModifiers() });
+
+    // A Fragged Terminator is a Terminator to every id-keyed rule, with its own 320 Damage.
+    const term = await damageSources.collectDamageSources({ weapon: gear(item('STARRED_TERMINATOR', 'BOW', 'LEGENDARY', ['§7Damage: §c+320'])) }, EMPTY_ITEM_DATA, { attributes: {} });
+    assert.equal(term.weaponId, 'TERMINATOR');
+    assert.equal(term.baseStats.damage, 320);
+    assert.equal(slayerGear.withFraggedBaseIds({ weapon: gear(item('STARRED_STING', 'SWORD', 'LEGENDARY', [])) }).weapon.item.id, 'STING');
+    assert.equal(Object.keys(slayerGear.FRAGGED_BASE_IDS).length, 28);
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'STARRED_TERMINATOR' }, {}), false, 'Fragged slayer gear is not dungeon gear');
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'STARRED_BONZO_STAFF' }, {}), true);
+
+    const cloakSources = await damageSources.collectDamageSources({ cloak: gear(item('ANNIHILATION_CLOAK', 'CLOAK', 'LEGENDARY', [])) }, EMPTY_ITEM_DATA, { attributes: {} });
+    const cloak = cloakSources.multiplicative.find((e) => e.id === 'annihilation-cloak-slayer-damage');
+    assert.ok(cloak && near(cloak.value, 1.05) && cloak.condition.includes('Inferno Demonlord') && cloak.condition.includes('Sven Alpha'));
+
+    // Vengeful Monarch: 35 Strength plus The One V's 0.2 per maxed collection (50 here, +10), +50%.
+    const vengeful = (id) => ({
+      item: item(id, 'NECKLACE', 'LEGENDARY', ['§7Strength: §c+35']),
+      modifiers: { ...defaults.emptyModifiers(), ultimateEnchantment: { id: 'ULTIMATE_THE_ONE', level: 5 } },
+    });
+    for (const id of ['VENGEFUL_MONARCH_GLOVES', 'STARRED_VENGEFUL_MONARCH_GLOVES']) {
+      const s = await damageSources.collectDamageSources({ necklace: vengeful(id) }, EMPTY_ITEM_DATA, { attributes: {}, maxedCollectionsCount: 50 });
+      const boss = finalDamage.selectBaseStats(s, false, false, { name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+      const mob = finalDamage.selectBaseStats(s, false, false, { name: 'Zombie', types: ['Undead'] });
+      assert.equal(boss.strength - mob.strength, 22.5, `${id}: +50% of the piece against a Slayer Boss`);
+    }
+    // ...so Max Collection is worth 1.5x as much against a Slayer Boss.
+    const theOneLoadout = { weapon: gear(item('TEST_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+1000000'])), necklace: vengeful('VENGEFUL_MONARCH_GLOVES') };
+    const collectionGain = async (target) => {
+      const b = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], maxedCollectionsCount: 50, collections: [{ id: 'WHEAT', name: 'Wheat', amount: 1, max: 2 }] };
+      const cfg = optimizer.getModeConfig('slayer');
+      const [r] = await optimizer.evaluateCollectionCandidate(theOneLoadout, EMPTY_ITEM_DATA, b, cfg, target);
+      return r.value - (await optimizer.computeModeScore(theOneLoadout, EMPTY_ITEM_DATA, b, cfg, target)).value;
+    };
+    const bossGain = await collectionGain({ name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+    const mobGain = await collectionGain({ name: 'Test Dummy', types: ['Undead'] });
+    assert.ok(mobGain > 0 && near(bossGain / mobGain, 1.5, 0.01), `Max Collection is worth 1.5x against a Slayer Boss, got ${bossGain} vs ${mobGain}`);
+
+    // Itchy's new split matches the live Furball tooltip, whose "At 250" lines leave out the flat
+    // +15/+15 Unique Power Bonus; Labgrown is Diamond Flesh's +231.41 Defense.
+    const itchy = accessoryPowers.computeAccessoryTotalStats('ITCHY', 250, null);
+    const scaled = (k) => +(itchy[k] - (accessoryPowers.getPowerById('ITCHY').uniqueBonus[k] || 0)).toFixed(2);
+    assert.deepEqual(['strength', 'crit_damage', 'defense'].map(scaled), [23.14, 92.56, 46.28]);
+    assert.ok(!('speed' in itchy));
+    assert.equal(+accessoryPowers.computeAccessoryTotalStats('LABGROWN', 250, null).defense.toFixed(2), 231.41);
+
+    // Butcher I-V come from the Enchanting Table; Critical VII is a Pointy Eye.
+    const prices = { ENCHANTMENT_BUTCHER_6: 448000, POINTY_EYE: 17000000, ENCHANTMENT_CRITICAL_7: 137000000 };
+    assert.equal(pricing.enchantPrice(prices, 'butcher', 5), 0);
+    assert.equal(pricing.enchantPrice(prices, 'butcher', 6), 448000);
+    assert.equal(pricing.enchantPrice(prices, 'critical', 7), 17000000);
+
+    // A saved build picks up the catalog's new text; an unchanged one comes back as the same object.
+    const catalog = { ...EMPTY_ITEM_DATA, weapons: [item('POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+180'])] };
+    const saved = { weapon: gear(item('POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+160'])) };
+    const refreshed = slotSelection.refreshGearFromCatalog(saved, catalog);
+    assert.ok(refreshed.weapon.item.lore.includes('§7Damage: §c+180'));
+    assert.equal(slotSelection.refreshGearFromCatalog(refreshed, catalog), refreshed);
+
+    // Fragging keeps Potato Books and stars, so a fully upgraded base is still offered its Fragged
+    // form, and the swap re-applies the books.
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const fraggedCatalog = {
+      ...EMPTY_ITEM_DATA,
+      weapons: [
+        item('POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+180', '§7Strength: §c+80']),
+        item('STARRED_POOCH_SWORD', 'SWORD', 'LEGENDARY', ['§7Damage: §c+190', '§7Strength: §c+90']),
+        item('STING', 'SWORD', 'LEGENDARY', ['§7Damage: §c+120']),
+        item('STARRED_STING', 'SWORD', 'LEGENDARY', ['§7Damage: §c+160']),
+      ],
+    };
+    const withMods = (id, mods) => ({ weapon: { item: fraggedCatalog.weapons.find((w) => w.id === id), modifiers: { ...defaults.emptyModifiers(), ...mods } } });
+    const { slots } = await optimizer.runOptimizer(withMods('POOCH_SWORD', { books: 15 }), fraggedCatalog, build, 'slayer', { name: 'Sven Packmaster', types: ['Animal', 'Boss'] });
+    const fragged = slots.weapon.find((r) => r.itemId === 'STARRED_POOCH_SWORD');
+    assert.ok(fragged, 'a booked Pooch Sword is offered its Fragged form');
+    assert.deepEqual(fragged.apply.find((s) => s.type === 'setBookCount'), { type: 'setBookCount', slot: 'weapon', count: 15 });
+    assert.equal(starring.getMaxStarsForItem({ id: 'STARRED_TERMINATOR', category: 'BOW' }), 5, 'Fragged Terminator stars like Terminator');
+    assert.equal(starring.getMaxStarsForItem({ id: 'STARRED_POOCH_SWORD', category: 'SWORD' }), 0, 'and Fragged Pooch like Pooch');
+    const stingRun = await optimizer.runOptimizer(withMods('STING', { books: 15, stars: 5 }), fraggedCatalog, build, 'slayer', { name: 'Tarantula Broodfather', types: ['Arthropod', 'Boss'] });
+    assert.ok(stingRun.slots.weapon.some((r) => r.itemId === 'STARRED_STING'), 'a booked 5-star Sting is offered Fragged Sting');
+  });
+
+  // 50q. Under 82% Bonus Attack Speed, a Slayer recommendation whose only gain is a faster hit rate
+  // says [REACH 82⚔ ATKSPD]; one that also hits harder doesn't, and at 82% nothing is marked.
+  await check('Attack-Speed-only recommendations say so under 82%', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const item = (id, category, lore) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      equipment: [item('ENDER_NECKLACE', 'NECKLACE', ['§7Attack Speed: §e+30%']), item('ENDER_BELT', 'BELT', ['§7Strength: §c+50', '§7Attack Speed: §e+30%'])],
+    };
+    const weapon = { item: item('TEST_SWORD', 'SWORD', ['§7Damage: §c+100']), modifiers: defaults.emptyModifiers() };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const mob = { name: 'Test Dummy', types: ['Undead'] };
+    const run = (miscStats) => optimizer.runOptimizer({ weapon }, catalog, { ...build, miscStats }, 'slayer', mob);
+    const low = await run({});
+    assert.ok(low.bonusAttackSpeed < optimizer.SLAYER_ATTACK_SPEED_TARGET);
+    assert.ok(low.slots.necklace.find((r) => r.itemId === 'ENDER_NECKLACE')?.label.endsWith('[REACH 82⚔ ATKSPD]'), 'Attack Speed alone is marked');
+    assert.ok(!low.slots.belt.find((r) => r.itemId === 'ENDER_BELT')?.label.includes('ATKSPD'), 'a harder hit is not');
   });
 
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');

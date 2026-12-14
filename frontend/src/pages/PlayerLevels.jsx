@@ -4,7 +4,6 @@ import {
   MAX_FORAGING_LEVEL,
   MAX_CATACOMBS_LEVEL,
   MAX_TAMING_LEVEL,
-  MAX_WOLF_SLAYER_LEVEL,
   MAX_TARANTULA_SLAYER_LEVEL,
   MAX_BLAZE_SLAYER_LEVEL,
   MAX_ALCHEMY_LEVEL,
@@ -52,7 +51,6 @@ export default function PlayerLevels() {
     setForagingLevel,
     setCatacombsLevel,
     setTamingLevel,
-    setWolfSlayerLevel,
     setTarantulaSlayerLevel,
     setBlazeSlayerLevel,
     setAlchemyLevel,
@@ -131,19 +129,6 @@ export default function PlayerLevels() {
             Taming Level
           </label>
           <NumberInput id="taming-level" max={MAX_TAMING_LEVEL} value={playerStats.tamingLevel} onChange={setTamingLevel} className={inputClass} />
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <label className="text-sm text-black" htmlFor="wolf-slayer-level">
-            Wolf Slayer Level (Pooch Sword only)
-          </label>
-          <NumberInput
-            id="wolf-slayer-level"
-            max={MAX_WOLF_SLAYER_LEVEL}
-            value={playerStats.wolfSlayerLevel}
-            onChange={setWolfSlayerLevel}
-            className={inputClass}
-          />
         </div>
 
         <div className="flex items-center justify-between gap-2">

@@ -69,7 +69,6 @@ import {
   MAX_ALCHEMY_LEVEL,
   MAX_ENCHANTING_LEVEL,
   MAX_MINING_LEVEL,
-  MAX_WOLF_SLAYER_LEVEL,
   MAX_TARANTULA_SLAYER_LEVEL,
   MAX_BLAZE_SLAYER_LEVEL,
   MAX_VIALS_OF_VENOM,
@@ -87,6 +86,8 @@ import { FABLED_REFORGE_NAME, FABLED_CRIT_BONUS_MAX_PERCENT } from './reforges';
 import { getSpecialConfig } from './specialWeapons';
 import { countGemstoneSlots, getAllowedGemsForSlotType } from './gemstones';
 import { GEMSTONE_IDS, GEMSTONES, GEMSTONE_TIERS } from './gemstoneData';
+import { FRAGGED_BASE_IDS } from './slayerGear';
+import { applyResultToState, canApplyPurely } from './applyResult';
 
 export const OPTIMIZER_MODES = [
   { id: 'slayer', label: 'Slayer', icon: '/images/manual/slayer.webp' },
@@ -224,14 +225,21 @@ const SLAYER_ARMOR_PROGRESSION = {
 
 // Equipment: Ender 4-piece -> Molten 4-piece, then a per-slot branch. David's Cloak's Strength is a
 // manual Special value, defaulted to its max (50, MYTHIC) so the candidate compares at best case.
+// Vengeful Monarch Necklace joins the necklace endcap, and each Fragged piece tops its chain.
 const SLAYER_EQUIPMENT_PROGRESSION = {
-  necklace: [[{ id: 'ENDER_NECKLACE' }], [{ id: 'MOLTEN_NECKLACE' }], [{ id: 'RIFT_NECKLACE_OUTSIDE' }]],
+  necklace: [
+    [{ id: 'ENDER_NECKLACE' }],
+    [{ id: 'MOLTEN_NECKLACE' }],
+    [{ id: 'RIFT_NECKLACE_OUTSIDE' }, { id: 'VENGEFUL_MONARCH_GLOVES' }],
+    [{ id: 'STARRED_VENGEFUL_MONARCH_GLOVES' }],
+  ],
   cloak: [
     [{ id: 'ENDER_CLOAK' }],
     [{ id: 'MOLTEN_CLOAK' }],
     [{ id: 'DAVIDS_CLOAK', special: 50, rarityOverride: 'MYTHIC' }, { id: 'ANNIHILATION_CLOAK' }],
+    [{ id: 'STARRED_ANNIHILATION_CLOAK' }],
   ],
-  belt: [[{ id: 'ENDER_BELT' }], [{ id: 'MOLTEN_BELT' }], [{ id: 'THE_PRIMORDIAL' }]],
+  belt: [[{ id: 'ENDER_BELT' }], [{ id: 'MOLTEN_BELT' }], [{ id: 'THE_PRIMORDIAL' }], [{ id: 'STARRED_THE_PRIMORDIAL' }]],
   gloves: [
     [{ id: 'ENDER_GAUNTLET' }],
     [{ id: 'MOLTEN_BRACELET' }, { id: 'SOULWEAVER_GLOVES' }],
@@ -259,21 +267,34 @@ const SLAYER_PET_PROGRESSION = [
 // Diana: Griffin only - its Sacred Strength scales Strength with pet level.
 const DIANA_PET_PROGRESSION = [[{ petId: 'GRIFFIN' }]];
 
-// Slayer weapon rewards: one worst-to-best chain per Slayer type, independent of the others.
+// Slayer weapon rewards: one worst-to-best chain per Slayer type, independent of the others. Each
+// chain ends on its Fragged weapon (lib/slayerGear.js).
 const SLAYER_WEAPON_PROGRESSION = {
-  zombie: [[{ id: 'UNDEAD_SWORD' }], [{ id: 'REVENANT_SWORD' }], [{ id: 'REAPER_SWORD' }], [{ id: 'AXE_OF_THE_SHREDDED' }]],
+  zombie: [
+    [{ id: 'UNDEAD_SWORD' }],
+    [{ id: 'REVENANT_SWORD' }],
+    [{ id: 'REAPER_SWORD' }],
+    [{ id: 'AXE_OF_THE_SHREDDED' }],
+    [{ id: 'STARRED_AXE_OF_THE_SHREDDED' }],
+  ],
   spider: [
     [{ id: 'SPIDER_SWORD' }],
     [{ id: 'RECLUSE_FANG' }],
     [{ id: 'TARANTULA_FANG' }],
     [{ id: 'SCORPION_FOIL' }],
     [{ id: 'STING' }],
+    [{ id: 'STARRED_STING' }],
   ],
-  enderman: [[{ id: 'VOIDWALKER_KATANA' }], [{ id: 'VOIDEDGE_KATANA' }], [{ id: 'VORPAL_KATANA' }], [{ id: 'ATOMSPLIT_KATANA' }]],
-  blaze_fire: [[{ id: 'FIREDUST_DAGGER' }], [{ id: 'BURSTFIRE_DAGGER' }], [{ id: 'HEARTFIRE_DAGGER' }]],
-  blaze_maw: [[{ id: 'MAWDUST_DAGGER' }], [{ id: 'BURSTMAW_DAGGER' }], [{ id: 'HEARTMAW_DAGGER' }]],
-  // Wolf Slayer's other reward weapon, Edible Mace, is an ability weapon and stays out of this chain.
-  wolf: [[{ id: 'SHAMAN_SWORD' }], [{ id: 'POOCH_SWORD' }]],
+  enderman: [
+    [{ id: 'VOIDWALKER_KATANA' }],
+    [{ id: 'VOIDEDGE_KATANA' }],
+    [{ id: 'VORPAL_KATANA' }],
+    [{ id: 'ATOMSPLIT_KATANA' }],
+    [{ id: 'STARRED_ATOMSPLIT_KATANA' }],
+  ],
+  blaze_fire: [[{ id: 'FIREDUST_DAGGER' }], [{ id: 'BURSTFIRE_DAGGER' }], [{ id: 'HEARTFIRE_DAGGER' }], [{ id: 'STARRED_HEARTFIRE_DAGGER' }]],
+  blaze_maw: [[{ id: 'MAWDUST_DAGGER' }], [{ id: 'BURSTMAW_DAGGER' }], [{ id: 'HEARTMAW_DAGGER' }], [{ id: 'STARRED_HEARTMAW_DAGGER' }]],
+  wolf: [[{ id: 'EDIBLE_MACE' }], [{ id: 'SHAMAN_SWORD' }], [{ id: 'POOCH_SWORD' }], [{ id: 'STARRED_POOCH_SWORD' }]],
 };
 
 // Diana armor (user-set 2026-10-30), one chain per Kuudra family so a worn Kuudra piece walks its
@@ -377,8 +398,10 @@ const DUNGEON_ARCHER_WEAPON_PROGRESSION = {
       { id: 'VENOMS_TOUCH' },
       { id: 'STARRED_VENOMS_TOUCH' },
       { id: 'MOSQUITO_BOW' },
+      { id: 'STARRED_MOSQUITO_BOW' }, // Fragged
       { id: 'RUNAANS_BOW' },
       { id: 'TERMINATOR' },
+      { id: 'STARRED_TERMINATOR' }, // Fragged
     ],
   ],
 };
@@ -1220,6 +1243,10 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
       // Clipped to the candidate's own slot count (clipGemstonesToSlots).
       if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
       if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
+      // Fragging the equipped weapon keeps its Potato Books (user-confirmed 2026-11-28); any other
+      // weapon is a fresh item without them.
+      const carriedBooks = FRAGGED_BASE_IDS[resolved.id] === currentId ? currentModifiers?.books || 0 : 0;
+      if (carriedBooks) modifiers.books = carriedBooks;
       // A starrable weapon candidate is ranked at its max stars, as evaluateItemSlotCandidates does.
       const candidateMaxStars = isStarrableItem(resolved) ? getMaxStarsForItem(resolved) : 0;
       if (candidateMaxStars > 0) modifiers.stars = candidateMaxStars;
@@ -1249,6 +1276,7 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
         });
       }
       apply.push(...applyEnchantSteps('weapon', carriedHex));
+      if (carriedBooks) apply.push({ type: 'setBookCount', slot: 'weapon', count: carriedBooks });
       return {
         category: 'Weapon',
         slot: 'weapon',
@@ -1812,10 +1840,11 @@ async function evaluateEquipmentUltimateEnchantCandidates(loadout, itemData, bui
   return results;
 }
 
-// Slayer considers only these 7 Power Stones; every other one is excluded from the pool rather than
+// Slayer considers only these 8 Power Stones; every other one is excluded from the pool rather than
 // ranked low, as evaluateGemstoneCandidates' RELEVANT_GEMS_BY_METRIC does. They are sidegrades, so
-// the flat brute force below needs no tier structure.
-const SLAYER_POWER_STONE_IDS = new Set(['BLOODY', 'ITCHY', 'SCORCHING', 'SHADED', 'SILKY', 'STRONG', 'HURTFUL']);
+// the flat brute force below needs no tier structure. Labgrown's Defense counts through the wolf
+// sets' Absolute Unit and Ankylosaurus.
+const SLAYER_POWER_STONE_IDS = new Set(['BLOODY', 'ITCHY', 'SCORCHING', 'SHADED', 'SILKY', 'STRONG', 'HURTFUL', 'LABGROWN']);
 
 // Brute-forces every Power Stone (lib/accessoryPowers.js's STONE_POWERS) against the selected one,
 // narrowed to SLAYER_POWER_STONE_IDS for Slayer and Diana.
@@ -2278,7 +2307,6 @@ const SKILL_LEVEL_CANDIDATES = [
   // Only moves damage with an Ankylosaurus equipped (it feeds Defense, which only that pet reads -
   // lib/playerDefense.js); the shared percentIncrease filter drops it for every other loadout.
   { key: 'miningLevel', name: 'Mining', max: MAX_MINING_LEVEL },
-  { key: 'wolfSlayerLevel', name: 'Wolf Slayer', max: MAX_WOLF_SLAYER_LEVEL },
   { key: 'tarantulaSlayerLevel', name: 'Tarantula Slayer', max: MAX_TARANTULA_SLAYER_LEVEL },
   { key: 'blazeSlayerLevel', name: 'Blaze Slayer', max: MAX_BLAZE_SLAYER_LEVEL },
   // No cap - Skyblock Level keeps going, +1 Strength every 5 levels.
@@ -2622,21 +2650,52 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     ...armorReforges.map((r) => withHit(r, baselinePerHit)),
   ].sort((a, b) => b.percentIncrease - a.percentIncrease);
 
+  // The panel's Attack Speed readout, selected rather than raw: a Final Destination full set is
+  // +20 against an Ender target, and inside a dungeon this is the Catacombs-scaled total.
+  const attackSpeedOf = (sources) => selectBaseStats(sources, modeConfig.useDungeonizedStats, modeConfig.useMasterMode, mob).bonus_attack_speed || 0;
+  const bonusAttackSpeed = attackSpeedOf(baselineSources);
+  const markAttackSpeedOnly = await attackSpeedOnlyMarker(mode, bonusAttackSpeed, { ...build, loadout }, itemData, modeConfig, mob, attackSpeedOf);
+
   // Priced but never pruned: every gear alternative for a slot is shown, not only those no other
   // pick beats on both cost and % (see dropDominated).
-  for (const slot of OPTIMIZER_GEAR_SLOTS) slots[slot] = slots[slot].map((r) => withCost(r, itemData));
+  for (const slot of OPTIMIZER_GEAR_SLOTS) slots[slot] = await markAttackSpeedOnly(slots[slot].map((r) => withCost(r, itemData)));
 
   return {
     baselineValue,
     baselinePerHit,
-    // The panel's Attack Speed readout, selected rather than raw: a Final Destination full set is
-    // +20 against an Ender target, and inside a dungeon this is the Catacombs-scaled total.
-    bonusAttackSpeed: selectBaseStats(baselineSources, modeConfig.useDungeonizedStats, modeConfig.useMasterMode, mob).bonus_attack_speed || 0,
+    bonusAttackSpeed,
     slots,
-    otherResults: dropDominated(
-      otherResults.map((r) => withCost(r, itemData)),
-      dominanceGroupKey,
+    otherResults: await markAttackSpeedOnly(
+      dropDominated(
+        otherResults.map((r) => withCost(r, itemData)),
+        dominanceGroupKey,
+      ),
     ),
+  };
+}
+
+// Reaching 82% Bonus Attack Speed (the 0.25s melee breakpoint) is Slayer's highest priority. While
+// the player is under it, a row whose only gain is a faster hit rate says so: it raises Bonus Attack
+// Speed and not one hit's damage, so past 82% it would be worth nothing. Only those rows are
+// re-scored, by applying their own steps to the baseline state.
+export const SLAYER_ATTACK_SPEED_TARGET = 82;
+export const ATTACK_SPEED_ONLY_NOTE = '[REACH 82⚔ ATKSPD]';
+async function attackSpeedOnlyMarker(mode, baselineAttackSpeed, baselineState, itemData, modeConfig, mob, attackSpeedOf) {
+  if (mode !== 'slayer' || baselineAttackSpeed >= SLAYER_ATTACK_SPEED_TARGET) return async (results) => results;
+  return async (results) => {
+    const marked = [];
+    for (const r of results) {
+      if (typeof r.perHitIncrease === 'number' && r.perHitIncrease <= 1e-9 && canApplyPurely(r)) {
+        const state = applyResultToState(baselineState, r, itemData);
+        const { sources } = await computeModeDamageAndSources(state.loadout, itemData, state, modeConfig, mob);
+        if (attackSpeedOf(sources) > baselineAttackSpeed) {
+          marked.push({ ...r, label: `${r.label} ${ATTACK_SPEED_ONLY_NOTE}` });
+          continue;
+        }
+      }
+      marked.push(r);
+    }
+    return marked;
   };
 }
 

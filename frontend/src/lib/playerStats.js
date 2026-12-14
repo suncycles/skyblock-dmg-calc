@@ -73,8 +73,6 @@ export function computeWitheredReforgeStrength(catacombsLevel) {
 
 export const MAX_TAMING_LEVEL = 60;
 
-export const MAX_WOLF_SLAYER_LEVEL = 9;
-
 export const MAX_ALCHEMY_LEVEL = 50;
 export const MAX_ENCHANTING_LEVEL = 60;
 

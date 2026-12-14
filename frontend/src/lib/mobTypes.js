@@ -17,6 +17,8 @@ export const ENCHANT_ID_MOB_TYPES = {
   cubism: ['Cubic'],
   impaling: ['Aquatic'],
   arcane: ['Woodland'],
+  // Butcher (Sven T5): "Increases damage dealt to Animal mobs".
+  butcher: ['Animal'],
 };
 
 export const MOB_TYPE_ENCHANTS = {

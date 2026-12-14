@@ -115,9 +115,9 @@ const PRICED_EXTRA_IDS = [
   "FIRST_MASTER_STAR", "SECOND_MASTER_STAR", "THIRD_MASTER_STAR", "FOURTH_MASTER_STAR", "FIFTH_MASTER_STAR",
   // A few enchants' top level is applied by consuming a single-use item rather than a book, so no
   // ENCHANTMENT_<name>_<level> price exists: Ender Slayer 7 (End Stone Idol), Smite 7 (Severed
-  // Hand), Venomous 7 (Fateful Stinger), Bane of Arthropods 7 (Ensnared Snail). See
-  // lib/pricing.js's SPECIAL_ENCHANT_LEVEL_ITEMS.
-  "ENDSTONE_IDOL", "SEVERED_HAND", "FATEFUL_STINGER", "ENSNARED_SNAIL",
+  // Hand), Venomous 7 (Fateful Stinger), Bane of Arthropods 7 (Ensnared Snail), Critical 7 (Pointy
+  // Eye). See lib/pricing.js's SPECIAL_ENCHANT_LEVEL_ITEMS.
+  "ENDSTONE_IDOL", "SEVERED_HAND", "FATEFUL_STINGER", "ENSNARED_SNAIL", "POINTY_EYE",
   // Potato Books: 1-10 are Hot, 11-15 Fuming (lib/pricing.js's 'Potato Books' case).
   "HOT_POTATO_BOOK", "FUMING_POTATO_BOOK",
   // Vial of Venom, a 5-use +1 Crit Damage consumable (lib/pricing.js's 'Consumable' case).
@@ -340,8 +340,18 @@ async function fetchJson(url, maxAgeMs = 0) {
   return data;
 }
 
+// Enchants NEU-REPO has books for (`<ID>;<level>` item files) but hasn't listed in enchants.json's
+// categories yet, added to every category already holding `anchor`. Butcher (Sven T5) is a melee
+// weapon enchant, so it goes wherever Critical does.
+const UNLISTED_ENCHANTS = [{ id: "butcher", anchor: "critical" }];
+
 async function buildFreshData() {
   const enchants = await fetchJson(NEU_ENCHANTS_URL);
+  for (const { id, anchor } of UNLISTED_ENCHANTS) {
+    for (const ids of Object.values(enchants.enchants || {})) {
+      if (ids.includes(anchor) && !ids.includes(id)) ids.push(id);
+    }
+  }
   const [reforges, reforgeStones, pets] = await Promise.all([
     fetchJson(NEU_REFORGES_URL),
     fetchReforgeStones(),

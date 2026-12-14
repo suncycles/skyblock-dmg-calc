@@ -129,8 +129,10 @@ export function applyTierBoost(loadoutPet, itemData) {
 }
 const PET_RARITY_ORDINALS = { COMMON: 0, UNCOMMON: 1, RARE: 2, EPIC: 3, LEGENDARY: 4, MYTHIC: 5 };
 
+// Pets whose real name isn't their id title-cased. GOLEM kept its id when it became the Iron Golem.
 const PET_ID_DISPLAY_NAME_OVERRIDES = {
   TYRANNOSAURUS: 'T-Rex',
+  GOLEM: 'Iron Golem',
 };
 
 function titleCase(word) {
