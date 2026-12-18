@@ -32,6 +32,7 @@ function Step({ n, title, children }) {
 // sitting off a real imported profile so the whole set reads as a single session. Recapture them
 // with scripts/-style headless Chrome + CDP whenever the UI moves on - a stale tutorial is worse
 // than none, since every shot here doubles as a claim about what the app currently looks like.
+// Cloudflare caches them for a week, so bump ?v= when replacing one under the same name.
 export default function Tutorial() {
   return (
     <div className="min-h-screen flex flex-col items-center p-4">
@@ -45,7 +46,7 @@ export default function Tutorial() {
             API key. <strong>Build Manually</strong> starts from an empty grid instead. You can also link straight
             into the import with <code className="text-[11px] bg-black/40 px-1 rounded">/import/&lt;username&gt;</code>.
           </p>
-          <Shot route="/" src="/tutorial/01-start.jpg" alt="SkyDmg entry screen with a username typed into the Minecraft Username field" />
+          <Shot route="/" src="/tutorial/01-start.jpg?v=2" alt="SkyDmg entry screen with a username typed into the Minecraft Username field" />
         </Step>
 
         <Step n={2} title="The loadout grid">
@@ -56,7 +57,7 @@ export default function Tutorial() {
             Undo/Redo live in the top bar, and the <strong>☰</strong> menu holds everything else - Import, Compare,
             Damage Optimizer, and the guide pages.
           </p>
-          <Shot route="/" src="/tutorial/02-loadout.jpg" alt="The main loadout grid with a full imported build and the Recommended Upgrades panel open" />
+          <Shot route="/" src="/tutorial/02-loadout.jpg?v=2" alt="The main loadout grid with a full imported build and the Recommended Upgrades panel open" />
         </Step>
 
         <Step n={3} title="Customize a piece in the Hex">

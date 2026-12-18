@@ -1,5 +1,5 @@
 import { rarityColorCode, formatItemName } from './mcText';
-import { titleCaseEnchantId, toRoman } from './enchantEffects';
+import { tiersBelowMax, titleCaseEnchantId, toRoman } from './enchantEffects';
 import { mergeStatIntoBase } from './statLines';
 import { applyGemstonesToLore } from './gemstones';
 import { applyReforgeToLore, applyFabledToLore } from './reforges';
@@ -20,7 +20,8 @@ const PACK_ENCHANTS_OVER = 6;
 const ENCHANTS_PER_PACKED_LINE = 3;
 
 // Applied enchants, formatted for the tooltip: ultimate first (bold pink, on its own line), then
-// normal enchants alphabetically, gold if maxed else grey. Exported (only for
+// normal enchants alphabetically, colored as in the hex: chroma at max tier, gold one below,
+// dark blue otherwise. Exported (only for
 // scripts/verify-dungeon-and-enchant-behavior.mjs's own use) so "the imported enchant list is
 // always OUR OWN rendering, never Hypixel's raw imported text" can be regression-tested directly.
 export function buildAppliedEnchantLines(modifiers) {
@@ -30,7 +31,7 @@ export function buildAppliedEnchantLines(modifiers) {
   const normals = (modifiers.hexEnchantments || [])
     .slice()
     .sort((a, b) => titleCaseEnchantId(a.id).localeCompare(titleCaseEnchantId(b.id)))
-    .map((e) => (e.level === e.maxLevel ? `§6${name(e)}` : `§7${name(e)}`));
+    .map((e) => `§${['z', '6'][tiersBelowMax(e)] || '9'}${name(e)}`);
   if (normals.length <= PACK_ENCHANTS_OVER) return [...lines, ...normals];
   for (let i = 0; i < normals.length; i += ENCHANTS_PER_PACKED_LINE) {
     lines.push(normals.slice(i, i + ENCHANTS_PER_PACKED_LINE).join('§7, '));

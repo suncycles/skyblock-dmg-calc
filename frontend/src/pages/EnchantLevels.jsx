@@ -9,6 +9,7 @@ import {
   toRoman,
   isUltimateEnchant,
   computeConflictingEntries,
+  tiersBelowMax,
 } from '../lib/enchantEffects';
 import { SLOT_TEXTURES, ENCHANTED_BOOK_ICON } from '../lib/icons';
 
@@ -76,16 +77,10 @@ export default function EnchantLevels() {
         const idx = (row - 1) * 7 + (col - 1);
         const levelEntry = levels ? levels[idx] : null;
         if (levelEntry) {
-          const isMax = levelEntry.level === maxLevel;
-          const isMaxMinusOne = levelEntry.level === maxLevel - 1;
           // Ultimate stays pink regardless of tier; non-ultimate: chroma at true max, gold one tier below max, plain otherwise.
           const textColor = ultimate
             ? 'text-fuchsia-600'
-            : isMax
-              ? 'chroma-text'
-              : isMaxMinusOne
-                ? 'text-amber-600'
-                : 'text-neutral-800';
+            : ['chroma-text', 'text-amber-600'][tiersBelowMax({ id: enchantId, level: levelEntry.level, maxLevel })] || 'text-neutral-800';
           const isApplied = appliedLevel === levelEntry.level;
           cells.push(
             <div

@@ -14,6 +14,7 @@ import {
   resolveEnchantCategory,
   getEnchantCaption,
   getCategoryEnchantIds,
+  tiersBelowMax,
 } from '../lib/enchantEffects';
 import { SLOT_TEXTURES, ENCHANTED_BOOK_ICON } from '../lib/icons';
 import { formatItemName } from '../lib/mcText';
@@ -63,9 +64,7 @@ export default function EnchantList({ ultimate }) {
     if (ultimate) return 'text-fuchsia-400';
     const applied = appliedEntries.get(id);
     if (!applied) return 'text-white';
-    if (applied.level === applied.maxLevel) return 'chroma-text';
-    if (applied.level === applied.maxLevel - 1) return 'text-amber-400';
-    return 'text-white';
+    return ['chroma-text', 'text-amber-400'][tiersBelowMax(applied)] || 'text-white';
   }
 
   const totalPages = Math.max(1, Math.ceil(enchantIds.length / PAGE_SIZE));

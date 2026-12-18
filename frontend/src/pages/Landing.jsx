@@ -782,7 +782,9 @@ export default function Landing() {
         cells.push(
           <div
             key={key}
-            className={`${slotBase} relative cursor-pointer hover:brightness-110 col-span-3 row-span-4`}
+            className={`${slotBase} relative cursor-pointer hover:brightness-110 col-span-3 row-span-4 ${
+              targetMobs.length === 0 ? 'outline outline-[3px] outline-[#ffaa00]' : ''
+            }`}
             onClick={handleTapOrActivate('target-mob', handleTargetMobHover, () => navigate('/target-mob'))}
             onMouseEnter={guardHover(handleTargetMobHover)}
             onMouseLeave={guardHover(invalidateHover)}

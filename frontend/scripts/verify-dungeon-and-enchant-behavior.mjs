@@ -234,12 +234,19 @@ try {
       hexEnchantments: [
         { id: 'syphon', level: 4, maxLevel: 4 }, // real display-name override -> "Drain"
         { id: 'critical', level: 6, maxLevel: 7 },
+        { id: 'smite', level: 5, maxLevel: 7 },
+        // Levels up through use: the catalog only has level I, so its recorded max is 1.
+        { id: 'champion', level: 10, maxLevel: 1 },
+        { id: 'expertise', level: 1, maxLevel: 1 },
       ],
     };
     const lines = itemTooltip.buildAppliedEnchantLines(modifiers);
     assert.equal(lines[0], '§d§lUltimate Wise V', 'ultimate must render first, bold pink');
-    assert.ok(lines.includes('§6Drain IV'), 'maxed hex enchant (syphon, our own display-name override) must render gold');
-    assert.ok(lines.includes('§7Critical VI'), 'non-maxed hex enchant must render grey');
+    assert.ok(lines.includes('§zDrain IV'), 'maxed hex enchant (syphon, our own display-name override) must render chroma');
+    assert.ok(lines.includes('§6Critical VI'), 'one tier below max must render gold');
+    assert.ok(lines.includes('§9Smite V'), 'anything lower must render dark blue');
+    assert.ok(lines.includes('§zChampion X'), 'a use-leveled enchant maxes at X, not its recorded max of 1');
+    assert.ok(lines.includes('§9Expertise I'), 'a use-leveled enchant at level I is not maxed');
 
     const baseLore = ['§7Damage: §c+100', '', '§7Ability text.', ''];
     const finalLore = itemTooltip.insertEnchantLines(baseLore, lines);
@@ -2093,6 +2100,12 @@ try {
     const stone = { requiredRarities: ['LEGENDARY'], reforgeStats: { LEGENDARY: { strength: 45, crit_damage: 60, magic_find: 2 } } };
     assert.deepEqual(reforges.computeReforgeStatBonus('Coldfused', stone, 'LEGENDARY', 0), { strength: 120, crit_damage: 115, magic_find: 2 });
     assert.deepEqual(reforges.computeReforgeStatBonus('Fierce', stone, 'LEGENDARY', 0), { strength: 45, crit_damage: 60, magic_find: 2 }, 'other reforges unchanged');
+
+    // NEU-REPO lists only the plain Blaze daggers for the stone; the starred ones take it too.
+    const { isReforgeApplicable } = await server.ssrLoadModule('/src/lib/reforgeData.js');
+    const byId = { ...stone, itemTypes: { internalName: ['HEARTFIRE_DAGGER', 'HEARTMAW_DAGGER'] } };
+    const takes = (id) => isReforgeApplicable(byId, { id, category: 'SWORD', tier: 'LEGENDARY' });
+    assert.deepEqual(['STARRED_HEARTFIRE_DAGGER', 'STARRED_HEARTMAW_DAGGER', 'HEARTMAW_DAGGER', 'STARRED_STING'].map(takes), [true, true, true, false]);
   });
 
   await check('Import links preview the player', async () => {

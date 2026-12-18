@@ -269,6 +269,15 @@ export function toRoman(level) {
   return ROMAN[level] || String(level);
 }
 
+// These level up through use, so NEU-REPO only has a level I book and their recorded maxLevel is 1.
+// Each of those books lists its tiers up to X.
+const LEVELED_BY_USE = new Set(['absorb', 'champion', 'compact', 'cultivating', 'expertise', 'hecatomb', 'toxophilite']);
+
+// Tiers left before max, which is what colors an enchant: 0 chroma, 1 gold, more is dark blue.
+export function tiersBelowMax({ id, level, maxLevel }) {
+  return (LEVELED_BY_USE.has(id.toLowerCase()) ? 10 : maxLevel) - level;
+}
+
 // Maps weapon/armor categories to NEU-REPO's own enchant-category keys where they differ (mostly Dungeon-prefixed variants).
 const ENCHANT_CATEGORY_ALIASES = {
   'DUNGEON SWORD': 'SWORD',

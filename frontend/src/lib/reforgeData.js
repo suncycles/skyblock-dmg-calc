@@ -1,3 +1,4 @@
+import { FRAGGED_BASE_IDS } from './slayerGear';
 import { reforgeRarityFor } from './dungeonHeads';
 /* Reforge stat tables come from NEU-REPO's constants/reforges.json (the ~50 "free" reforges
    the blacksmith can roll) and constants/reforgestones.json (the ~81 that need a specific
@@ -97,7 +98,8 @@ export function isReforgeApplicable(reforge, item) {
     matchesType = categoryTypes.includes(types);
   } else if (types && typeof types === 'object') {
     const ids = types.internalName || types.itemId || [];
-    matchesType = ids.includes(item.id);
+    // A fragged item takes its base item's stones: Coldfused lists only the plain Blaze daggers.
+    matchesType = ids.includes(item.id) || ids.includes(FRAGGED_BASE_IDS[item.id]);
   } else {
     matchesType = false;
   }

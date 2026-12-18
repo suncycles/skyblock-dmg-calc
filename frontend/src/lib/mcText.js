@@ -1,5 +1,5 @@
 /* Minecraft/Skyblock §-color-code parsing. Color table is vanilla Minecraft's 16 §-codes
-   plus one app-only extension ('p', below). Rarity colors are Hypixel Skyblock's own. */
+   plus a few app-only extensions ('p', 'q' and 'z', below). Rarity colors are Hypixel Skyblock's own. */
 
 export const MC_COLORS = {
   0: '#000000', 1: '#0000aa', 2: '#00aa00', 3: '#00aaaa',
@@ -10,6 +10,8 @@ export const MC_COLORS = {
   p: '#ff55fe',
   // 'q' is the Catacombs Boost total WITH Master Stars - not a vanilla MC color.
   q: '#1d213d',
+  // 'z' is the hex's chroma gradient. Not a CSS color: McTooltipLines draws it with .chroma-text.
+  z: 'chroma',
 };
 
 export const RARITY_COLORS = {
