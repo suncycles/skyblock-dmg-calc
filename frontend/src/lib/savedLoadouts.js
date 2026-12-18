@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { decodeLoadoutCode } from './loadoutCode';
 import { formatItemName } from './mcText';
 
-// Shared localStorage-backed saved-loadouts list - used by Landing's Loadouts panel and by
-// DamageSources' in-page loadout swapper, so both read/write the exact same storage key/shape.
-export const SAVED_LOADOUTS_KEY = 'skydmgSavedLoadouts';
+// Builds saved by name in this browser. Nothing adds to the list since the toolbar's Loadouts button
+// became "reopen the last import" (2026-12-18); DamageSources' Swap Loadout and Compare still read it.
+const SAVED_LOADOUTS_KEY = 'skydmgSavedLoadouts';
 
 export function loadSavedLoadoutsFromStorage() {
   try {
@@ -19,8 +19,7 @@ export function loadSavedLoadoutsFromStorage() {
 // entry.id -> formatted Helmet name | '' (no helmet) | undefined (not decoded yet) - a saved
 // loadout's code only holds item ids, so a preview needs a real decode per entry rather than
 // just reading entry.name. Decoded lazily (only while `enabled`), since it's otherwise pure
-// wasted work on every page load. Shared by Landing's Loadouts panel and Compare's loadout
-// picker so both show the exact same preview for the same saved loadout.
+// wasted work on every page load.
 // `itemDataLoading` must be threaded in from ItemDataContext: decoding against the still-EMPTY
 // placeholder itemData (before its fetch resolves) silently finds no gear and caches a permanent
 // wrong '' for that entry.id, since a cached id is never retried once ItemData finishes loading.

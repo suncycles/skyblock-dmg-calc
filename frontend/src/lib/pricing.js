@@ -38,20 +38,8 @@ export function cheapestPerfectGemstonePrice(itemData) {
 }
 
 // Master Star levels 1-5 each consume one specific item, at a flat cost that is the same for every
-// piece of gear, unlike base Stars' per-item Essence costs. Cumulative cost to reach `count` is the
-// sum of levels 1..count.
+// piece of gear, unlike base Stars' per-item Essence costs.
 const MASTER_STAR_ITEM_IDS = ['FIRST_MASTER_STAR', 'SECOND_MASTER_STAR', 'THIRD_MASTER_STAR', 'FOURTH_MASTER_STAR', 'FIFTH_MASTER_STAR'];
-
-export function masterStarCost(count, itemPrices) {
-  if (!count) return null;
-  let total = 0;
-  for (let i = 0; i < count; i++) {
-    const price = priceOf(itemPrices, MASTER_STAR_ITEM_IDS[i]);
-    if (price == null) return null;
-    total += price;
-  }
-  return total;
-}
 
 function findStep(apply, type) {
   return (apply || []).find((s) => s.type === type);
@@ -69,9 +57,8 @@ const SPECIAL_ENCHANT_LEVEL_ITEMS = {
   critical: { 7: 'POINTY_EYE' },
 };
 
-// Real coin price for one enchant at one level - the single source of truth both this file's own
-// Enchant/Ultimate Enchant candidate pricing below and loadoutCost.js's Setup Cost breakdown call
-// through, so the special-item exceptions above only ever need handling in one place.
+// Real coin price for one enchant at one level - the single source of truth for every caller, so the
+// special-item exceptions above only ever need handling in one place.
 // An ultimate enchant's level N is 2^(N-1) tier I books combined, so it costs that many tier I books
 // (user-set 2026-10-19). Falls back to the level's own price when tier I has none - The One only
 // exists at IV and V.
@@ -259,9 +246,8 @@ export function lookupCandidateCost(result, itemData) {
     case 'Master Stars': {
       const step = findStep(result.apply, 'setMasterStarCount');
       // Each candidate is a single incremental step (evaluateMasterStarsCandidates always offers
-      // "current + 1"), so its real cost is just that ONE star's own item price - not
-      // masterStarCost's cumulative 1..count total (the right shape for loadoutCost.js's Setup
-      // Cost, "total spent so far", but double-counts already-owned stars here). Bug: a player at
+      // "current + 1"), so its real cost is just that ONE star's own item price - not the cumulative
+      // 1..count total, which would double-count already-owned stars. Bug: a player at
       // Master Star 4 upgrading to 5 was shown the full 1-5 cumulative (~237M) instead of just the
       // 5th star's own price (~114M).
       return step ? priceOf(itemPrices, MASTER_STAR_ITEM_IDS[step.count - 1]) : null;

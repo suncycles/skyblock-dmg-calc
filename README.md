@@ -18,7 +18,7 @@ of damage comes from.
 - **Modes** - Slayer, Diana, Mage, and Dungeon (Archer / Mage Beam / Mage Ability), with Master Mode
   and DPS views.
 - **333 target mobs** with real HP and defense, searchable and filterable by location.
-- **Compare** two builds side by side, save loadouts locally, and share them as short links.
+- **Swap and share** - switch between your imported in-game loadouts, and share a build as a short link.
 
 ## Stack
 

@@ -52,7 +52,7 @@ export default function Tutorial() {
           <p>
             Every slot is clickable - click one to change that piece, or the small <strong>✕</strong> on its corner to
             clear it. The <strong>Loadout</strong> toolbar sits above the grid, and <strong>Recommended Upgrades</strong>{' '}
-            docks to the right, updating live as you build (drag its title bar to move it, its edges to resize).
+            sits on the right, updating live as you build (<strong>✕</strong> shrinks it to a button).
             Undo/Redo live in the top bar, and the <strong>☰</strong> menu holds everything else - Import, Compare,
             Damage Optimizer, and the guide pages.
           </p>
@@ -113,14 +113,13 @@ export default function Tutorial() {
           <Shot route="/optimizer" src="/tutorial/06-optimizer.jpg" alt="Damage Optimizer with the mode buttons, Max Budget field, and a ranked list of upgrades with coin costs" />
         </Step>
 
-        <Step n={7} title="Save, share, and compare">
+        <Step n={7} title="Swap loadouts and share">
           <p>
-            <strong>Loadouts</strong> names and stores builds in your browser. <strong>Export to Clipboard</strong>{' '}
-            copies a shareable link and <strong>Import from Clipboard</strong> reads one back in.{' '}
-            <strong>Cost</strong> totals what the current build is worth, and <strong>Compare</strong> lines two saved
-            builds up side by side, stat for stat.
+            <strong>Loadouts</strong> reopens your last import, so you can switch to another in-game loadout or weapon.{' '}
+            <strong>Import Again</strong> fetches your profile fresh. <strong>Export to Clipboard</strong> copies a
+            shareable link and <strong>Import from Clipboard</strong> reads one back in.
           </p>
-          <Shot route="/" src="/tutorial/07-share.jpg" alt="The Loadout toolbar with the Loadouts panel open, showing the name field and Save button" />
+          <Shot route="/hypixel-import" src="/tutorial/07-loadouts.jpg" alt="The Review Import screen listing in-game loadouts, with the worn one selected" />
         </Step>
       </div>
     </div>

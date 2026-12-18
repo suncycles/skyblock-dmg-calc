@@ -31,9 +31,6 @@ import { getDisplayTier } from '../lib/recombobulator';
 import { SLOT_TEXTURES } from '../lib/icons';
 import { getItemCornerBadge } from '../lib/itemCornerBadge';
 import { encodeLoadout, decodeLoadoutCode, shortenLoadoutCode } from '../lib/loadoutCode';
-import { SAVED_LOADOUTS_KEY, loadSavedLoadoutsFromStorage, useSavedLoadoutHelmetPreviews } from '../lib/savedLoadouts';
-import { computeLoadoutCostBreakdown, LOADOUT_COST_SECTIONS } from '../lib/loadoutCost';
-import { formatCoinsShort } from '../lib/damageFormat';
 import { ENTRY_DISMISSED_KEY, SHOW_ENTRY_EVENT } from '../lib/entryScreen';
 import WeaponIcon from '../components/WeaponIcon';
 import EntryScreen from '../components/EntryScreen';
@@ -76,7 +73,7 @@ const EQUIPPED_BG_STYLE = { backgroundColor: 'rgba(0,0,0,0.4)' };
 
 const slotBase =
   'flex items-center justify-center bg-[#8b8b8b]/80 shadow-[inset_2px_2px_0_0_#373737,inset_-2px_-2px_0_0_#ffffff]';
-// The same bordered-panel look as the chest-GUI grid, so Export/Import/Loadouts stay theme-aware
+// The same bordered-panel look as the chest-GUI grid, so the Loadout toolbar stays theme-aware
 // rather than floating pills that wash out against a busy background.
 const toolbar =
   'bg-[#c6c6c6] border-[3px] border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-2 outline-black';
@@ -91,21 +88,16 @@ const slotFillImg = 'w-full h-full object-cover pixelated';
 const removeBtn =
   'remove-btn-square absolute -top-1.5 -right-1.5 z-30 w-5 h-5 sm:w-4 sm:h-4 flex items-center justify-center text-[10px] font-bold leading-none text-black bg-[#c6c6c6] border-2 border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-1 outline-black shadow-[inset_0_0_0_20px_rgba(220,38,38,0.22)] hover:brightness-110 cursor-pointer';
 
-// Every Loadout-toolbar button shares this shape; below `sm` it drops to the short label, collapsing
-// six buttons from stacked rows into two compact ones. Not icon-only there: six unlabelled boxes,
-// export against import especially, are a guessing game.
-function ToolbarButton({ icon, label, shortLabel, onClick, pixelated }) {
+// Every Loadout-toolbar button shares this shape.
+function ToolbarButton({ icon, label, onClick }) {
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
       className="text-[12px] sm:text-[13px] font-bold px-2 sm:px-3 py-2 bg-neutral-800 text-white hover:brightness-125 transition-[filter] cursor-pointer whitespace-nowrap flex items-center gap-1.5"
       onClick={onClick}
     >
-      <img src={icon} alt="" className={`w-4 h-4 ${pixelated ? 'pixelated' : ''}`} />
-      <span className="sm:hidden">{shortLabel}</span>
-      <span className="hidden sm:inline">{label}</span>
+      <img src={icon} alt="" className="w-4 h-4" />
+      {label}
     </button>
   );
 }
@@ -152,7 +144,7 @@ export default function Landing() {
     equipImportedWeapon,
     loadFullState,
   } = useBuild();
-  const { itemData, loading: itemDataLoading } = useItemData();
+  const { itemData } = useItemData();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const { confirmDialog, alertDialog } = useConfirmDialog();
   const [upgradesOpen, setUpgradesOpenState] = useState(loadUpgradesOpen);
@@ -162,10 +154,6 @@ export default function Landing() {
   };
   const [exportStatus, setExportStatus] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
-  const [savedLoadouts, setSavedLoadouts] = useState(loadSavedLoadoutsFromStorage);
-  const [showLoadoutsPanel, setShowLoadoutsPanel] = useState(false);
-  const [newLoadoutName, setNewLoadoutName] = useState('');
-  const [saveStatus, setSaveStatus] = useState(null);
   const [showEntry, setShowEntry] = useState(() => sessionStorage.getItem(ENTRY_DISMISSED_KEY) !== '1');
   // The potion tile's own menu. A native <select> gives keyboard and screen-reader behaviour for free
   // but renders an OS popup unlike the rest of the GUI, so this is a real listbox with that
@@ -206,16 +194,10 @@ export default function Landing() {
       window.removeEventListener('resize', onReflow);
     };
   }, [potionMenuOpen]);
-  const helmetPreviews = useSavedLoadoutHelmetPreviews(savedLoadouts, itemData, showLoadoutsPanel, itemDataLoading);
-  const [costResult, setCostResult] = useState(null);
   // Whether any currently-selected target is Mythological-typed - Challenger's/Mythos' doubled-stat
   // tooltip preview (buildFullItemTooltipLines' isMythologicalTarget param) only makes sense to show
   // when it'd actually apply in combat.
   const isMythologicalTarget = targetMobs.some((name) => (MOB_TYPES[name] || []).includes('Mythological'));
-
-  function handleCalculateSetupCost() {
-    setCostResult((prev) => (prev ? null : computeLoadoutCostBreakdown(loadout, attributes, itemData)));
-  }
 
   // Wipes this app's localStorage - current build, saved Loadouts, theme - and reloads, so every
   // context re-initializes as for a new visitor. localStorage.clear() rather than a hand-picked key
@@ -242,12 +224,7 @@ export default function Landing() {
     return () => window.removeEventListener(SHOW_ENTRY_EVENT, handleShowEntry);
   }, []);
 
-  function persistSavedLoadouts(next) {
-    setSavedLoadouts(next);
-    localStorage.setItem(SAVED_LOADOUTS_KEY, JSON.stringify(next));
-  }
-
-  // What Save and Export both encode.
+  // What Export encodes.
   function currentEncodableState() {
     return {
       loadout,
@@ -269,56 +246,6 @@ export default function Landing() {
       legionPlayers,
       blazeCrimsonIsle,
     };
-  }
-
-  // Encodes the current build (reusing the share-link codec) and stores it under the typed name.
-  async function handleSaveLoadout() {
-    const name = newLoadoutName.trim();
-    if (!name) return;
-    setSaveStatus('Saving...');
-    try {
-      const code = await encodeLoadout(currentEncodableState());
-      const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name, code, savedAt: Date.now() };
-      persistSavedLoadouts([...savedLoadouts, entry]);
-      setNewLoadoutName('');
-      setSaveStatus('Saved!');
-    } catch (err) {
-      console.error('Failed to save loadout:', err);
-      setSaveStatus('Failed');
-    }
-    setTimeout(() => setSaveStatus(null), 1500);
-  }
-
-  async function handleLoadSavedLoadout(entry) {
-    if (!(await confirmDialog(`Load "${entry.name}"? This will replace your current build.`))) return;
-    try {
-      const decoded = await decodeLoadoutCode(entry.code, itemData);
-      loadFullState(decoded);
-      setShowLoadoutsPanel(false);
-    } catch (err) {
-      console.error('Failed to load saved loadout:', err);
-      await alertDialog('Could not load this saved loadout.');
-    }
-  }
-
-  async function handleDeleteSavedLoadout(id, name) {
-    if (!(await confirmDialog(`Delete "${name}"? This can't be undone.`))) return;
-    persistSavedLoadouts(savedLoadouts.filter((l) => l.id !== id));
-  }
-
-  // Copies an existing saved loadout's code under a new name/id, inserted right after the
-  // original - lets the user branch off a build (e.g. try a different reforge) without losing it.
-  function handleDuplicateSavedLoadout(entry) {
-    const copy = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name: `${entry.name} (copy)`,
-      code: entry.code,
-      savedAt: Date.now(),
-    };
-    const idx = savedLoadouts.findIndex((l) => l.id === entry.id);
-    const next = [...savedLoadouts];
-    next.splice(idx + 1, 0, copy);
-    persistSavedLoadouts(next);
   }
 
   // Encodes the current build and copies a shareable /loadout/:code URL to the clipboard.
@@ -1165,119 +1092,23 @@ export default function Landing() {
           upgradesOpen ? 'xl:grid-cols-[minmax(0,700px)_minmax(340px,1fr)]' : 'xl:grid-cols-[minmax(0,700px)] xl:justify-center'
         }`}
       >
-      {/* Combined Loadout panel (Export/Import plus saved Loadouts), in normal document flow above the
-          grid rather than pinned over content, so it can never overlap the GUI at any viewport size.
-          Centred to match the grid below. */}
+      {/* The Loadout toolbar, in normal document flow above the grid rather than pinned over content,
+          so it can never overlap the GUI at any viewport size. Centred to match the grid below. */}
       <div className="w-full flex justify-center mb-1.5 xl:col-start-1">
         <div className={`z-10 flex flex-col gap-1.5 p-2 max-w-full ${toolbar}`}>
           <span className="text-[10px] font-bold text-black uppercase tracking-wide">Loadout</span>
           <div className="flex flex-wrap gap-1.5">
-            <ToolbarButton
-              icon="/images/ui/hypixel.webp"
-              label="Import from Hypixel"
-              shortLabel="Hypixel"
-              onClick={() => navigate('/hypixel-import')}
-            />
+            {/* Opens on the last imported username. */}
+            <ToolbarButton icon="/images/ui/hypixel.webp" label="Import Again" onClick={() => navigate('/hypixel-import')} />
+            {/* Back to the last import's loadouts (lib/lastImport.js). */}
             <ToolbarButton
               icon="/images/ui/loadouts.webp"
               label="Loadouts"
-              shortLabel="Loadouts"
-              onClick={() => setShowLoadoutsPanel((v) => !v)}
+              onClick={() => navigate('/hypixel-import', { state: { reopen: true } })}
             />
-            <ToolbarButton
-              icon="/images/manual/Coins.webp"
-              label={costResult ? 'Hide Cost' : 'Cost'}
-              shortLabel={costResult ? 'Hide Cost' : 'Cost'}
-              onClick={handleCalculateSetupCost}
-            />
-            <ToolbarButton
-              icon="/images/ui/export.webp"
-              label={exportStatus || 'Export to Clipboard'}
-              shortLabel={exportStatus || 'Export'}
-              onClick={handleExportLoadout}
-            />
-            <ToolbarButton
-              icon="/images/ui/import.webp"
-              label={importStatus || 'Import from Clipboard'}
-              shortLabel={importStatus || 'Import'}
-              onClick={handleImportLoadout}
-            />
-            <ToolbarButton icon="/images/manual/comp.webp" label="Compare" shortLabel="Compare" pixelated onClick={() => navigate('/compare')} />
+            <ToolbarButton icon="/images/ui/export.webp" label={exportStatus || 'Export to Clipboard'} onClick={handleExportLoadout} />
+            <ToolbarButton icon="/images/ui/import.webp" label={importStatus || 'Import from Clipboard'} onClick={handleImportLoadout} />
           </div>
-          {costResult && (
-            <div className="w-64 flex flex-col gap-1 text-[12px]">
-              {LOADOUT_COST_SECTIONS.map(({ key, label }) => (
-                <div key={key} className="flex items-center justify-between gap-2 text-white">
-                  <span className="text-neutral-300">{label}</span>
-                  <span className="font-mono">
-                    {typeof costResult.breakdown[key] === 'number' ? formatCoinsShort(costResult.breakdown[key]) : '?'}
-                  </span>
-                </div>
-              ))}
-              <div className="flex items-center justify-between gap-2 pt-1 mt-1 border-t border-neutral-600 font-bold text-white">
-                <span>Total{costResult.hasUnknown ? ' (partial)' : ''}</span>
-                <span className="font-mono">{formatCoinsShort(costResult.total)}</span>
-              </div>
-            </div>
-          )}
-          {showLoadoutsPanel && (
-            <div className="w-64 flex flex-col gap-1">
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={newLoadoutName}
-                  onChange={(e) => setNewLoadoutName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSaveLoadout()}
-                  placeholder="Loadout name"
-                  className="flex-1 min-w-0 text-[12px] px-2 py-1 rounded bg-neutral-800 border border-neutral-600 text-white placeholder-neutral-500 focus:outline-none focus:border-neutral-400"
-                />
-                <button
-                  className="text-[12px] px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-                  onClick={handleSaveLoadout}
-                  disabled={!newLoadoutName.trim()}
-                >
-                  {saveStatus || 'Save'}
-                </button>
-              </div>
-              <div className="max-h-56 overflow-y-auto flex flex-col gap-1">
-                {savedLoadouts.length === 0 ? (
-                  <p className="text-[11px] text-black/70 italic">No saved loadouts yet.</p>
-                ) : (
-                  savedLoadouts.map((entry) => {
-                    const helmetPreview = helmetPreviews[entry.id];
-                    return (
-                    <div key={entry.id} className="flex items-center gap-1.5">
-                      <button
-                        className="flex-1 min-w-0 flex flex-col items-start text-left px-2 py-1 rounded bg-neutral-800 text-white hover:bg-neutral-700 transition-colors cursor-pointer"
-                        onClick={() => handleLoadSavedLoadout(entry)}
-                        title={entry.name}
-                      >
-                        <span className="text-[12px] w-full truncate">{entry.name}</span>
-                        <span className="text-[10px] text-neutral-400 w-full truncate">
-                          {helmetPreview === undefined ? '…' : helmetPreview ? `⛑️ ${helmetPreview}` : 'No helmet'}
-                        </span>
-                      </button>
-                      <button
-                        className="text-[11px] px-1.5 py-1 rounded bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                        title={`Duplicate "${entry.name}"`}
-                        onClick={() => handleDuplicateSavedLoadout(entry)}
-                      >
-                        ⧉
-                      </button>
-                      <button
-                        className="text-[11px] px-1.5 py-1 rounded bg-neutral-800 text-neutral-400 hover:text-red-400 transition-colors cursor-pointer"
-                        title={`Delete "${entry.name}"`}
-                        onClick={() => handleDeleteSavedLoadout(entry.id, entry.name)}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

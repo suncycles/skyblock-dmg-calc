@@ -71,17 +71,10 @@ export default function EntryScreen({ onSkip }) {
           onSkip();
           navigate('/hypixel-import', { state: { username: 'sammui' } });
         }}
-        className={`${toolbar} w-full max-w-[440px] mt-8 p-3 flex items-center gap-3 hover:brightness-110 cursor-pointer text-left`}
+        className="fixed bottom-1.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 text-[10px] leading-5 whitespace-nowrap text-white/60 hover:text-white transition-colors cursor-pointer"
       >
-        <img
-          src="https://mc-heads.net/avatar/sammui/64"
-          alt="sammui's Minecraft head"
-          className="w-10 h-10 [image-rendering:pixelated] border-2 border-black flex-shrink-0"
-        />
-        <div className="flex flex-col min-w-0">
-          <span className="text-[11px] font-bold text-black uppercase tracking-wide">Developer</span>
-          <span className="text-sm font-bold text-neutral-800">sammui</span>
-        </div>
+        <img src="https://mc-heads.net/avatar/sammui/64" alt="" className="w-4 h-4 pixelated" />
+        Made by sammui
       </button>
     </div>
   );

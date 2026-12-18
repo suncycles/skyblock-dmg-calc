@@ -462,11 +462,7 @@ export default function Compare() {
 
         {savedLoadouts.length === 0 && (
           <div className={`${panel} p-3 text-xs text-neutral-700`}>
-            Every slot shows your Current Build for now - save a build from the{' '}
-            <button className="underline cursor-pointer font-bold" onClick={() => navigate('/')}>
-              📁 Loadouts
-            </button>{' '}
-            panel on the home screen to compare it here.
+            There are no saved builds in this browser, so every slot shows your Current Build.
           </div>
         )}
 

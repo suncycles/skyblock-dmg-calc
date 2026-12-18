@@ -12,6 +12,7 @@ import {
 import { ARMOR_SLOTS } from '../lib/armorSlots';
 import { EQUIPMENT_SLOTS } from '../lib/equipmentSlots';
 import { ENTRY_DISMISSED_KEY } from '../lib/entryScreen';
+import { rememberImport, loadLastImport } from '../lib/lastImport';
 import { formatItemName } from '../lib/mcText';
 import { derivePetDisplayName } from '../lib/petData';
 import { isUltimateEnchant, titleCaseEnchantId } from '../lib/enchantEffects';
@@ -134,6 +135,28 @@ function pickSource(sets, choice, fallback) {
   return choice == null ? fallback : sets?.find((s) => s.index === choice);
 }
 
+// What the Review screen starts on for a freshly fetched profile.
+function defaultPicks(raw) {
+  // Whichever pet Hypixel reports as currently equipped, same "start from what's real" default as
+  // the armor/equipment slots below - SKIP_PET if the account has no pets or none is flagged active.
+  const activePetIndex = (raw.pets || []).findIndex((p) => p.active);
+  // The loadout that's worn right now: both sets worn, and its pet out if any matches.
+  const loadouts = raw.loadouts || [];
+  const worn = loadouts.filter((l) => l.armorSetIndex == null && l.equipmentSetIndex == null);
+  const bySlot = { ...raw.armor, ...raw.equipment };
+  return {
+    weaponChoice: null,
+    petChoice: activePetIndex !== -1 ? activePetIndex : SKIP_PET,
+    wardrobeChoice: null,
+    wardrobeEquipmentChoice: null,
+    loadoutChoice: (worn.find((l) => raw.pets?.[l.petIndex]?.active) || worn[0])?.id ?? null,
+    // No loadouts (or an older Worker that doesn't send them): the wardrobe pickers are all there is.
+    showWardrobes: loadouts.length === 0,
+    // Pre-checked for every slot Hypixel actually reports something worn in - an empty slot has nothing to import either way.
+    includedSlots: new Set([...ARMOR_SLOTS, ...EQUIPMENT_SLOTS].filter((slot) => bySlot[slot])),
+  };
+}
+
 // Imports worn armor, equipment and Accessory Power, plus computed pet level, attribute levels and
 // the skill levels, from a Hypixel account. Accessory Power and levels import unconditionally;
 // weapon, pet and each armor or equipment slot go through a Review step first - weapon because
@@ -141,7 +164,8 @@ function pickSource(sets, choice, fallback) {
 // an account may own many (the equipped one is pre-selected), and the gear slots because the user
 // may want to keep what a slot already holds. By default one of the account's in-game Loadouts
 // supplies armor, equipment, pet, Power Stone and Tuning; "Use Wardrobes instead" opens the per-set
-// pickers. Can auto-run on mount when EntryScreen navigates here with a username.
+// pickers. Can auto-run on mount when EntryScreen navigates here with a username, or reopen the last
+// import when Landing's Loadouts button does with `reopen`.
 export default function HypixelImport() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -163,7 +187,7 @@ export default function HypixelImport() {
     importHypixelDungeonClassLevels,
   } = useBuild();
   const { itemData } = useItemData();
-  const [username, setUsername] = useState(location.state?.username || '');
+  const [username, setUsername] = useState(() => location.state?.username || loadLastImport()?.username || '');
   const [status, setStatus] = useState('idle'); // idle | loading | picking-profile | reviewing
   const [error, setError] = useState(null);
   const [profileChoice, setProfileChoice] = useState(null); // { uuid, username, profiles }
@@ -176,6 +200,19 @@ export default function HypixelImport() {
   const [loadoutChoice, setLoadoutChoice] = useState(null); // an in-game loadout's id, or null
   const [showWardrobes, setShowWardrobes] = useState(false); // the old per-set pickers instead of a loadout
   const autoRanRef = useRef(false);
+  const usernameRef = useRef(null);
+
+  function openReview(raw, picks) {
+    setRawImport(raw);
+    setWeaponChoice(picks.weaponChoice);
+    setPetChoice(picks.petChoice);
+    setWardrobeChoice(picks.wardrobeChoice);
+    setWardrobeEquipmentChoice(picks.wardrobeEquipmentChoice);
+    setLoadoutChoice(picks.loadoutChoice);
+    setShowWardrobes(picks.showWardrobes);
+    setIncludedSlots(picks.includedSlots);
+    setStatus('reviewing');
+  }
 
   async function runImport(uuid, byUuid, profile) {
     setError(null);
@@ -187,25 +224,7 @@ export default function HypixelImport() {
         setStatus('picking-profile');
         return;
       }
-      setRawImport(raw);
-      setWeaponChoice(null);
-      // Pre-select whichever pet Hypixel reports as currently equipped, same "start from what's
-      // real" default as the armor/equipment slots below - falls back to SKIP_PET if the account
-      // has no pets or none is flagged active.
-      const activePetIndex = (raw.pets || []).findIndex((p) => p.active);
-      setPetChoice(activePetIndex !== -1 ? activePetIndex : SKIP_PET);
-      setWardrobeChoice(null);
-      setWardrobeEquipmentChoice(null);
-      // Start on the loadout that's worn right now: both sets worn, and its pet out if any matches.
-      const loadouts = raw.loadouts || [];
-      const worn = loadouts.filter((l) => l.armorSetIndex == null && l.equipmentSetIndex == null);
-      setLoadoutChoice((worn.find((l) => raw.pets?.[l.petIndex]?.active) || worn[0])?.id ?? null);
-      // No loadouts (or an older Worker that doesn't send them): the wardrobe pickers are all there is.
-      setShowWardrobes(loadouts.length === 0);
-      // Pre-checked for every slot Hypixel actually reports something worn in - an empty slot has nothing to import either way.
-      const bySlot = { ...raw.armor, ...raw.equipment };
-      setIncludedSlots(new Set([...ARMOR_SLOTS, ...EQUIPMENT_SLOTS].filter((slot) => bySlot[slot])));
-      setStatus('reviewing');
+      openReview(raw, defaultPicks(raw));
     } catch (err) {
       setError(err instanceof HypixelImportError ? err.message : 'Import failed - see console for details.');
       if (!(err instanceof HypixelImportError)) console.error('Hypixel import failed:', err);
@@ -316,6 +335,11 @@ export default function HypixelImport() {
     // see BuildContext's toggleTargetMob.
     setGodPotionActive(true);
     importHypixelWeaponList(await buildWeaponInventoryList(rawImport, itemData));
+    rememberImport(
+      { uuid: rawImport.uuid, username: rawImport.username || username.trim(), profileId: rawImport.profile?.profile_id },
+      rawImport,
+      { weaponChoice, petChoice, wardrobeChoice, wardrobeEquipmentChoice, loadoutChoice, showWardrobes, includedSlots },
+    );
     // The menu reaches this page with the entry screen still up, which would cover the new build.
     sessionStorage.setItem(ENTRY_DISMISSED_KEY, '1');
     navigate('/');
@@ -338,13 +362,22 @@ export default function HypixelImport() {
     runImport(rawImport.uuid, true, profileId);
   }
 
+  // The last username is filled in, selected so typing a new one replaces it.
+  useEffect(() => {
+    usernameRef.current?.select();
+  }, []);
+
   // EntryScreen sends the typed username via router state - kick the import off immediately
-  // instead of making the player retype it and press Import again.
+  // instead of making the player retype it and press Import again. Landing's Loadouts button sends
+  // `reopen`: straight back to the last import, or to the username form if there isn't one.
   useEffect(() => {
     if (autoRanRef.current) return;
-    if (!location.state?.username) return;
+    const last = location.state?.reopen ? loadLastImport() : null;
+    if (!location.state?.username && !last) return;
     autoRanRef.current = true;
-    runImport(location.state.username.trim(), false, null);
+    if (!last) runImport(location.state.username.trim(), false, null);
+    else if (last.raw) openReview(last.raw, last.picks);
+    else runImport(last.uuid, true, last.profileId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -645,6 +678,10 @@ export default function HypixelImport() {
               <button
                 type="button"
                 onClick={() => {
+                  if (location.state?.reopen) {
+                    navigate('/');
+                    return;
+                  }
                   setRawImport(null);
                   setStatus('idle');
                 }}
@@ -683,6 +720,7 @@ export default function HypixelImport() {
               <input
                 type="text"
                 autoFocus
+                ref={usernameRef}
                 placeholder="Minecraft username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}

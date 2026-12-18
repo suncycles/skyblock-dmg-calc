@@ -39,8 +39,8 @@ export default function Privacy() {
           <p>
             Your Minecraft username goes to our server, which looks it up on{' '}
             <ExternalLink href="https://playerdb.co/">PlayerDB</ExternalLink> and reads your public SkyBlock profile from
-            Hypixel. We don't save the username or the profile on our server. The gear and stats you import stay in your
-            browser.
+            Hypixel. We don't save the username or the profile on our server. The last username, gear and stats you
+            import stay in your browser.
           </p>
         </Section>
 
