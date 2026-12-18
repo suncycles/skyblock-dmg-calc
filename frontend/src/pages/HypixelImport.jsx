@@ -15,6 +15,7 @@ import { ENTRY_DISMISSED_KEY } from '../lib/entryScreen';
 import { formatItemName } from '../lib/mcText';
 import { derivePetDisplayName } from '../lib/petData';
 import { isUltimateEnchant, titleCaseEnchantId } from '../lib/enchantEffects';
+import { getPowerById } from '../lib/accessoryPowers';
 import WeaponIcon from '../components/WeaponIcon';
 import PageHeader from '../components/PageHeader';
 
@@ -138,8 +139,9 @@ function pickSource(sets, choice, fallback) {
 // weapon, pet and each armor or equipment slot go through a Review step first - weapon because
 // Skyblock has no dedicated weapon slot and the Worker returns every carried candidate, pet because
 // an account may own many (the equipped one is pre-selected), and the gear slots because the user
-// may want to keep what a slot already holds. Armor and equipment can also be sourced from any
-// non-empty Wardrobe set. Can auto-run on mount when EntryScreen navigates here with a username.
+// may want to keep what a slot already holds. By default one of the account's in-game Loadouts
+// supplies armor, equipment, pet, Power Stone and Tuning; "Use Wardrobes instead" opens the per-set
+// pickers. Can auto-run on mount when EntryScreen navigates here with a username.
 export default function HypixelImport() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -171,6 +173,8 @@ export default function HypixelImport() {
   const [wardrobeChoice, setWardrobeChoice] = useState(null); // null = currently worn, or a raw.wardrobeSets index
   const [wardrobeEquipmentChoice, setWardrobeEquipmentChoice] = useState(null); // null = currently worn, or a raw.wardrobeEquipmentSets index
   const [includedSlots, setIncludedSlots] = useState(() => new Set());
+  const [loadoutChoice, setLoadoutChoice] = useState(null); // an in-game loadout's id, or null
+  const [showWardrobes, setShowWardrobes] = useState(false); // the old per-set pickers instead of a loadout
   const autoRanRef = useRef(false);
 
   async function runImport(uuid, byUuid, profile) {
@@ -192,6 +196,12 @@ export default function HypixelImport() {
       setPetChoice(activePetIndex !== -1 ? activePetIndex : SKIP_PET);
       setWardrobeChoice(null);
       setWardrobeEquipmentChoice(null);
+      // Start on the loadout that's worn right now: both sets worn, and its pet out if any matches.
+      const loadouts = raw.loadouts || [];
+      const worn = loadouts.filter((l) => l.armorSetIndex == null && l.equipmentSetIndex == null);
+      setLoadoutChoice((worn.find((l) => raw.pets?.[l.petIndex]?.active) || worn[0])?.id ?? null);
+      // No loadouts (or an older Worker that doesn't send them): the wardrobe pickers are all there is.
+      setShowWardrobes(loadouts.length === 0);
       // Pre-checked for every slot Hypixel actually reports something worn in - an empty slot has nothing to import either way.
       const bySlot = { ...raw.armor, ...raw.equipment };
       setIncludedSlots(new Set([...ARMOR_SLOTS, ...EQUIPMENT_SLOTS].filter((slot) => bySlot[slot])));
@@ -238,8 +248,34 @@ export default function HypixelImport() {
 
   async function handleConfirmImport() {
     const weaponIndex = typeof weaponChoice === 'number' ? weaponChoice : null;
-    const petIndex = typeof petChoice === 'number' ? petChoice : null;
-    const excludedSlots = new Set([...ARMOR_SLOTS, ...EQUIPMENT_SLOTS].filter((slot) => !includedSlots.has(slot)));
+    // A loadout fills in its sets, pet, Power Stone and Tuning; anything it leaves unset stays as
+    // whatever is active on the account.
+    const activePetIndex = (rawImport.pets || []).findIndex((p) => p.active);
+    const selection = chosenLoadout
+      ? {
+          weaponIndex,
+          petIndex: chosenLoadout.petIndex ?? (activePetIndex !== -1 ? activePetIndex : null),
+          excludedSlots: new Set(),
+          wardrobeSetIndex: chosenLoadout.armorSetIndex,
+          wardrobeEquipmentSetIndex: chosenLoadout.equipmentSetIndex,
+        }
+      : {
+          weaponIndex,
+          petIndex: typeof petChoice === 'number' ? petChoice : null,
+          excludedSlots: new Set([...ARMOR_SLOTS, ...EQUIPMENT_SLOTS].filter((slot) => !includedSlots.has(slot))),
+          wardrobeSetIndex: wardrobeChoice,
+          wardrobeEquipmentSetIndex: wardrobeEquipmentChoice,
+        };
+    const source = chosenLoadout
+      ? {
+          ...rawImport,
+          accessory: rawImport.accessory && {
+            ...rawImport.accessory,
+            selectedPower: chosenLoadout.powerStone ?? rawImport.accessory.selectedPower,
+            tuning: chosenLoadout.tuning ?? rawImport.accessory.tuning,
+          },
+        }
+      : rawImport;
     const {
       loadout,
       attributes,
@@ -253,17 +289,7 @@ export default function HypixelImport() {
       essencePerks,
       hasJellyfishPet,
       dungeonClass,
-    } = await mapHypixelImportToLoadout(
-      rawImport,
-      itemData,
-      {
-        weaponIndex,
-        petIndex,
-        excludedSlots,
-        wardrobeSetIndex: wardrobeChoice,
-        wardrobeEquipmentSetIndex: wardrobeEquipmentChoice,
-      },
-    );
+    } = await mapHypixelImportToLoadout(source, itemData, selection);
     if (Object.keys(loadout).length === 0) {
       setError("Nothing selected to import.");
       return;
@@ -345,6 +371,9 @@ export default function HypixelImport() {
   };
   const armorSource = pickSource(rawImport?.wardrobeSets, wardrobeChoice, rawImport?.armor);
   const equipmentSource = pickSource(rawImport?.wardrobeEquipmentSets, wardrobeEquipmentChoice, rawImport?.equipment);
+  const loadouts = rawImport?.loadouts || [];
+  const chosenLoadout = showWardrobes ? null : loadouts.find((l) => l.id === loadoutChoice) || null;
+  const loadoutPending = !showWardrobes && !chosenLoadout;
 
   // 'loading' stays on this screen while a profile switch re-fetches, rather than dropping back to
   // the username form - the only way to reach 'loading' from here is the profile picker below.
@@ -382,8 +411,184 @@ export default function HypixelImport() {
               </div>
             )}
 
-            <div className="flex flex-col gap-1">
-              <div className="text-[11px] font-bold text-black uppercase tracking-wide">Weapon</div>
+            {loadouts.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <div className="text-[11px] font-bold text-black uppercase tracking-wide">Loadouts</div>
+                <div className={`flex flex-col gap-1 max-h-[22rem] overflow-y-auto p-0.5 ${showWardrobes ? 'opacity-50' : ''}`}>
+                  {loadouts.map((l) => {
+                    const on = !showWardrobes && loadoutChoice === l.id;
+                    const pet = l.petIndex != null ? petCandidates[l.petIndex] : null;
+                    const powerName = l.powerStone ? getPowerById(l.powerStone.toUpperCase())?.name : null;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => {
+                          setLoadoutChoice(l.id);
+                          setShowWardrobes(false);
+                        }}
+                        className={`${optionButtonBase} justify-between flex-wrap sm:flex-nowrap ${on ? optionButtonOn : optionButtonOff}`}
+                      >
+                        {/* On a phone the nine icons leave the name no room, so they wrap under it. */}
+                        <span className="flex flex-col min-w-0 basis-full sm:basis-auto">
+                          <span className="truncate">{l.name}</span>
+                          {powerName && <span className="text-[10px] opacity-80 truncate">{powerName}</span>}
+                        </span>
+                        <span className="flex items-center gap-2 shrink-0">
+                          <WardrobeSetPreview
+                            set={pickSource(rawImport.wardrobeSets, l.armorSetIndex, rawImport.armor) || {}}
+                            slots={ARMOR_SLOTS}
+                            itemData={itemData}
+                          />
+                          <WardrobeSetPreview
+                            set={pickSource(rawImport.wardrobeEquipmentSets, l.equipmentSetIndex, rawImport.equipment) || {}}
+                            slots={EQUIPMENT_SLOTS}
+                            itemData={itemData}
+                          />
+                          {pet ? (
+                            <span title={`${derivePetDisplayName(pet.type)} - Lvl ${pet.level}`}>
+                              <WeaponIcon id={pet.type} material="BONE" alt={derivePetDisplayName(pet.type)} className="w-5 h-5 object-contain pixelated" />
+                            </span>
+                          ) : (
+                            <span className="block w-5 h-5 bg-white/15" />
+                          )}
+                          {on && <span className="text-xs font-bold">✓</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={showWardrobes}
+                  onClick={() => setShowWardrobes((v) => !v)}
+                  className="self-start flex items-center gap-1.5 mt-1 text-xs font-bold text-black cursor-pointer hover:underline"
+                >
+                  <span aria-hidden="true">{showWardrobes ? '▾' : '▸'}</span>
+                  Use Wardrobes instead
+                </button>
+              </div>
+            )}
+
+            {showWardrobes && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold text-black uppercase tracking-wide">Pet</div>
+                    <div className="text-xs text-black min-w-0 truncate">
+                      {typeof petChoice === 'number' && petCandidates[petChoice] ? (
+                        <>
+                          <span className="font-bold">{derivePetDisplayName(petCandidates[petChoice].type)}</span>
+                          <span className="text-black/80"> Lvl {petCandidates[petChoice].level}</span>
+                          {petHeldItemName(petCandidates[petChoice]) && (
+                            <span className="font-bold text-[#7a4fb5]"> + {petHeldItemName(petCandidates[petChoice])}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-black/70">None selected</span>
+                      )}
+                    </div>
+                  </div>
+                  {petCandidates.length === 0 ? (
+                    <div className={`${optionButtonBase} ${optionButtonDisabled}`}>
+                      <span className="italic">No pets found on this profile.</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1">
+                        {petCandidates.map((pet, i) => {
+                          const name = derivePetDisplayName(pet.type);
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              title={`${name} - Lvl ${pet.level}${petHeldItemName(pet) ? ` - ${petHeldItemName(pet)}` : ''}${pet.active ? ' (equipped)' : ''}`}
+                              onClick={() => setPetChoice(i)}
+                              className={`${petTileBase} ${petChoice === i ? petTileOn : petTileOff}`}
+                            >
+                              <WeaponIcon id={pet.type} material="BONE" alt={name} className="w-[70%] h-[70%] object-contain pixelated" />
+                              {pet.active && (
+                                <span className="absolute -top-1 -left-1 text-[10px] leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">★</span>
+                              )}
+                              {/* The held pet item, on the tile rather than only in the hover title:
+                                  which pets carry a Textbook or a Relic is the thing you are scanning
+                                  for, and a 40px icon grid gives no other clue. */}
+                              {petHeldItem(pet) && (
+                                <WeaponIcon
+                                  id={petHeldItem(pet).id}
+                                  material={petHeldItem(pet).material}
+                                  alt=""
+                                  className="absolute -bottom-1 -left-1 w-4 h-4 object-contain pixelated drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]"
+                                />
+                              )}
+                              {petChoice === i && (
+                                <span className="absolute -bottom-1 -right-1 text-[10px] font-bold leading-none text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPetChoice(SKIP_PET)}
+                        className={`${optionButtonBase} justify-between ${petChoice === SKIP_PET ? optionButtonOn : optionButtonOff}`}
+                      >
+                        <span className="italic">Don't import a pet</span>
+                        {petChoice === SKIP_PET && <span className="shrink-0 text-xs font-bold">✓</span>}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <WardrobeSourcePicker
+                  label="Armor Source"
+                  sets={rawImport.wardrobeSets}
+                  slots={ARMOR_SLOTS}
+                  itemData={itemData}
+                  choice={wardrobeChoice}
+                  onChange={handleWardrobeChoice}
+                />
+
+                <div className="flex flex-col gap-1">
+                  <div className="text-[11px] font-bold text-black uppercase tracking-wide">Armor</div>
+                  {ARMOR_SLOTS.map((slot) => (
+                    <GearRow
+                      key={slot}
+                      item={resolveGearSummary(armorSource?.[slot], itemData)}
+                      checked={includedSlots.has(slot)}
+                      onToggle={() => toggleSlot(slot)}
+                    />
+                  ))}
+                </div>
+
+                <WardrobeSourcePicker
+                  label="Equipment Source"
+                  sets={rawImport.wardrobeEquipmentSets}
+                  slots={EQUIPMENT_SLOTS}
+                  itemData={itemData}
+                  choice={wardrobeEquipmentChoice}
+                  onChange={handleWardrobeEquipmentChoice}
+                />
+
+                <div className="flex flex-col gap-1">
+                  <div className="text-[11px] font-bold text-black uppercase tracking-wide">Equipment</div>
+                  {EQUIPMENT_SLOTS.map((slot) => (
+                    <GearRow
+                      key={slot}
+                      item={resolveGearSummary(equipmentSource?.[slot], itemData)}
+                      checked={includedSlots.has(slot)}
+                      onToggle={() => toggleSlot(slot)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Loadouts carry no weapon, so this is picked on its own in either mode. */}
+            <div className="flex flex-col gap-1.5 p-2 bg-[#ffaa00]/20 outline outline-[3px] outline-[#ffaa00]">
+              <div className="text-sm font-bold text-black">Your Weapons</div>
               {weaponCandidates.length === 0 ? (
                 <div className={`${optionButtonBase} ${optionButtonDisabled}`}>
                   <span className="italic">No weapon found in inventory.</span>
@@ -434,118 +639,6 @@ export default function HypixelImport() {
               )}
             </div>
 
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[11px] font-bold text-black uppercase tracking-wide">Pet</div>
-                <div className="text-xs text-black min-w-0 truncate">
-                  {typeof petChoice === 'number' && petCandidates[petChoice] ? (
-                    <>
-                      <span className="font-bold">{derivePetDisplayName(petCandidates[petChoice].type)}</span>
-                      <span className="text-black/80"> Lvl {petCandidates[petChoice].level}</span>
-                      {petHeldItemName(petCandidates[petChoice]) && (
-                        <span className="font-bold text-[#7a4fb5]"> + {petHeldItemName(petCandidates[petChoice])}</span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-black/70">None selected</span>
-                  )}
-                </div>
-              </div>
-              {petCandidates.length === 0 ? (
-                <div className={`${optionButtonBase} ${optionButtonDisabled}`}>
-                  <span className="italic">No pets found on this profile.</span>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1">
-                    {petCandidates.map((pet, i) => {
-                      const name = derivePetDisplayName(pet.type);
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          title={`${name} - Lvl ${pet.level}${petHeldItemName(pet) ? ` - ${petHeldItemName(pet)}` : ''}${pet.active ? ' (equipped)' : ''}`}
-                          onClick={() => setPetChoice(i)}
-                          className={`${petTileBase} ${petChoice === i ? petTileOn : petTileOff}`}
-                        >
-                          <WeaponIcon id={pet.type} material="BONE" alt={name} className="w-[70%] h-[70%] object-contain pixelated" />
-                          {pet.active && (
-                            <span className="absolute -top-1 -left-1 text-[10px] leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">★</span>
-                          )}
-                          {/* The held pet item, on the tile rather than only in the hover title:
-                              which pets carry a Textbook or a Relic is the thing you are scanning
-                              for, and a 40px icon grid gives no other clue. */}
-                          {petHeldItem(pet) && (
-                            <WeaponIcon
-                              id={petHeldItem(pet).id}
-                              material={petHeldItem(pet).material}
-                              alt=""
-                              className="absolute -bottom-1 -left-1 w-4 h-4 object-contain pixelated drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]"
-                            />
-                          )}
-                          {petChoice === i && (
-                            <span className="absolute -bottom-1 -right-1 text-[10px] font-bold leading-none text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
-                              ✓
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPetChoice(SKIP_PET)}
-                    className={`${optionButtonBase} justify-between ${petChoice === SKIP_PET ? optionButtonOn : optionButtonOff}`}
-                  >
-                    <span className="italic">Don't import a pet</span>
-                    {petChoice === SKIP_PET && <span className="shrink-0 text-xs font-bold">✓</span>}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <WardrobeSourcePicker
-              label="Armor Source"
-              sets={rawImport.wardrobeSets}
-              slots={ARMOR_SLOTS}
-              itemData={itemData}
-              choice={wardrobeChoice}
-              onChange={handleWardrobeChoice}
-            />
-
-            <div className="flex flex-col gap-1">
-              <div className="text-[11px] font-bold text-black uppercase tracking-wide">Armor</div>
-              {ARMOR_SLOTS.map((slot) => (
-                <GearRow
-                  key={slot}
-                  item={resolveGearSummary(armorSource?.[slot], itemData)}
-                  checked={includedSlots.has(slot)}
-                  onToggle={() => toggleSlot(slot)}
-                />
-              ))}
-            </div>
-
-            <WardrobeSourcePicker
-              label="Equipment Source"
-              sets={rawImport.wardrobeEquipmentSets}
-              slots={EQUIPMENT_SLOTS}
-              itemData={itemData}
-              choice={wardrobeEquipmentChoice}
-              onChange={handleWardrobeEquipmentChoice}
-            />
-
-            <div className="flex flex-col gap-1">
-              <div className="text-[11px] font-bold text-black uppercase tracking-wide">Equipment</div>
-              {EQUIPMENT_SLOTS.map((slot) => (
-                <GearRow
-                  key={slot}
-                  item={resolveGearSummary(equipmentSource?.[slot], itemData)}
-                  checked={includedSlots.has(slot)}
-                  onToggle={() => toggleSlot(slot)}
-                />
-              ))}
-            </div>
-
             {error && <div className="text-xs text-red-700 font-bold">{error}</div>}
 
             <div className="flex gap-2 mt-1">
@@ -562,10 +655,10 @@ export default function HypixelImport() {
               <button
                 type="button"
                 onClick={handleConfirmImport}
-                disabled={weaponPending}
+                disabled={weaponPending || loadoutPending}
                 className="flex-1 px-4 py-2 text-sm font-bold text-white bg-[#3a8f3a] border-[3px] border-t-[#6fd66f] border-l-[#6fd66f] border-b-[#1f4f1f] border-r-[#1f4f1f] outline outline-2 outline-black hover:brightness-110 transition-[filter] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {weaponPending ? 'Pick a weapon option above' : 'Import'}
+                {loadoutPending ? 'Pick a loadout above' : weaponPending ? 'Pick a weapon option above' : 'Import'}
               </button>
             </div>
           </div>
@@ -581,8 +674,8 @@ export default function HypixelImport() {
       <div className="w-full max-w-[500px] flex flex-col gap-3">
         <div className={`${panel} p-4 flex flex-col gap-3`}>
           <div className="text-xs text-neutral-700 font-bold leading-snug">
-            Imports your weapons, worn armor/equipment and wardrobe, pet list, Accessory Power,
-            attribute/skill levels, and bank/collection from API. 
+            Imports your loadouts, weapons, wardrobe, pet list, Accessory Power,
+            attribute/skill levels, and bank/collection from API.
           </div>
 
           {status !== 'picking-profile' && (

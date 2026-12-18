@@ -1511,6 +1511,27 @@ async function handleHypixelImport(url, env) {
       level: computePetLevel(p.type, p.tier, p.exp || 0),
     }));
 
+    // The in-game Loadouts: each names an armor set and an equipment set (null when it's the set
+    // being worn, whose storage slot sits empty), a pet by its uniqueId, a Power Stone and one of
+    // the saved Tuning slots. Empty fields stay null so the frontend keeps what's active.
+    const tuningSlots = member.accessory_bag_storage?.tuning || {};
+    const wornSetIndex = (sets, id) => (id == null || id === sets?.equipped_set ? null : id);
+    const loadouts = Object.values(member.loadout?.loadouts || {})
+      .filter((l) => typeof l?.id === "number")
+      .sort((a, b) => a.id - b.id)
+      .map((l) => {
+        const petIndex = l.pet ? rawPets.findIndex((p) => p.uniqueId === l.pet) : -1;
+        return {
+          id: l.id,
+          name: l.name || `Loadout ${l.id}`,
+          armorSetIndex: wornSetIndex(member.loadout.armor, l.armor_set_id),
+          equipmentSetIndex: wornSetIndex(member.loadout.equipment, l.equipment_set_id),
+          petIndex: petIndex === -1 ? null : petIndex,
+          powerStone: l.power_stone || null,
+          tuning: l.tuning_points_slot ? tuningSlots[`slot_${l.tuning_points_slot}`] || null : null,
+        };
+      });
+
     const rarityMap = buildAttributeRarityMap(attributeShards);
     const thresholds = buildAttributeThresholds(attributeShards.attribute_levelling);
     const attributeLevels = computeAttributeLevels(member.attributes?.stacks, rarityMap, thresholds);
@@ -1682,6 +1703,7 @@ async function handleHypixelImport(url, env) {
       essencePerks,
       wardrobeSets,
       wardrobeEquipmentSets,
+      loadouts,
       weapons,
       pets,
       attributeLevels,
