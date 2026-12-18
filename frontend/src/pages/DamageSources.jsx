@@ -216,9 +216,10 @@ function CalcToggle({ open, onToggle, label, value, valueClass = 'text-2xl' }) {
   );
 }
 
-// Hits the simulated fight covers: each row stands in for `weight` hits once a long fight is sampled.
+// Hits the simulated fight covers: each row stands in for `weight` hits once a long fight is sampled,
+// and a weight can then be fractional.
 function fightHits(sim) {
-  return sim.hits.reduce((sum, h) => sum + h.weight, 0);
+  return Math.ceil(sim.hits.reduce((sum, h) => sum + h.weight, 0) - 1e-6);
 }
 
 // Every figure on this page is computed at full HP - see BuildContext's PINNED_MOB_HP_PERCENT,
@@ -846,10 +847,7 @@ export default function DamageSources({ embedded = false }) {
                 totalDps = dps.beamTotal;
               } else {
                 totalDps = dps.total;
-                if (sim?.hasRealHp) {
-                  const totalDealt = sim.hits.reduce((sum, h) => sum + h.totalDamage * h.weight, 0);
-                  if (sim.elapsedSeconds > 0) totalDps = totalDealt / sim.elapsedSeconds;
-                }
+                if (sim?.hasRealHp) totalDps = sim.averageDps;
               }
               return (
                 <div key={name} className={`${panel} p-4 flex flex-col gap-2`}>

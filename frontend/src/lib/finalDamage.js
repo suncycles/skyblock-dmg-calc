@@ -776,6 +776,9 @@ export function simulateHitByHit(
   // what it can afford. Sampling the whole HP curve is what fixes Execute vs Prosecute: truncating
   // at hit 40 leaves a long fight barely scratched, so Execute (which climbs as HP drains) reads as
   // worthless and Prosecute (which falls) reads as maxed.
+  // The opening hits are still walked one by one, so First Strike counts for one hit and not for a
+  // stride. Strides are fractional and read at their middle, and procs are spread evenly over them,
+  // so a little more damage always averages a little more DPS.
   maxSamples = null,
   // Mage Beam replaces each swing with the Beam (computeMageStaffBeamDamage), as computeDpsBreakdown's
   // `beam` does. Venomous, Thunderlord and Fire Aspect then scale off the Beam; Crimson Swipe still
@@ -876,9 +879,20 @@ export function simulateHitByHit(
   // Samples left to spend, recomputed into a stride each iteration so the budget lands evenly across
   // the remaining fight even as damage changes under it.
   let samplesLeft = maxSamples;
+  let lastDamage = 0;
+  let dealt = 0;
+  let hitsTaken = 0;
   for (let hit = 1; hit <= simCap; ) {
-    const hpPercent = hasRealHp ? Math.max(0, Math.min(100, (remainingHp / startingHp) * 100)) : fallbackHpPercent;
-    const { hitSources, executeProsecuteValue } = buildHitSources(hpPercent, hit);
+    // How many hits this row stands in for. Always 1 unless a sample budget is set and the fight is
+    // longer than it.
+    let weight = 1;
+    if (maxSamples && hasRealHp && hit > Math.max(1, firstHitBoostCount) && lastDamage > 0) {
+      weight = Math.max(1, remainingHp / lastDamage / samplesLeft);
+    }
+    const halfStride = (weight - 1) / 2;
+    const hpHere = hasRealHp ? remainingHp - lastDamage * halfStride : null;
+    const hpPercent = hasRealHp ? Math.max(0, Math.min(100, (hpHere / startingHp) * 100)) : fallbackHpPercent;
+    const { hitSources, executeProsecuteValue } = buildHitSources(hpPercent, hit + halfStride);
     const excludeFirstHitOnly = hit > firstHitBoostCount;
 
     const steady = computeFinalDamage(hitSources, mob, useDungeonizedStats, useMasterMode, excludeFirstHitOnly);
@@ -899,25 +913,28 @@ export function simulateHitByHit(
     let fireAspectDamage = 0;
     if (sources.fireAspectProc) {
       fireAspectAcc += fireAspectRate;
-      if (fireAspectAcc >= 1) {
-        fireAspectAcc -= 1;
-        fireAspectDamage = computeEnchantProcDamage(mob, procBase, sources.fireAspectProc)?.finalDamage || 0;
+      const procs = maxSamples ? fireAspectRate : fireAspectAcc >= 1 ? 1 : 0;
+      if (procs > 0) {
+        fireAspectAcc -= procs;
+        fireAspectDamage = procs * (computeEnchantProcDamage(mob, procBase, sources.fireAspectProc)?.finalDamage || 0);
       }
     }
     let thunderlordDamage = 0;
     if (sources.thunderlordProc) {
       thunderlordAcc += thunderlordRate;
-      if (thunderlordAcc >= 1) {
-        thunderlordAcc -= 1;
-        thunderlordDamage = computeEnchantProcDamage(mob, procBase, sources.thunderlordProc)?.finalDamage || 0;
+      const procs = maxSamples ? thunderlordRate : thunderlordAcc >= 1 ? 1 : 0;
+      if (procs > 0) {
+        thunderlordAcc -= procs;
+        thunderlordDamage = procs * (computeEnchantProcDamage(mob, procBase, sources.thunderlordProc)?.finalDamage || 0);
       }
     }
     let crimsonSwipeDamage = 0;
     if (swipeInfo) {
       crimsonSwipeAcc += crimsonSwipeRate;
-      if (crimsonSwipeAcc >= 1) {
-        crimsonSwipeAcc -= 1;
-        crimsonSwipeDamage = computeCrimsonSwipeDamage(mob, expectedArrowDamage, swipeInfo, steady.additivePercent)?.finalDamage || 0;
+      const procs = maxSamples && hit > 1 ? crimsonSwipeRate : crimsonSwipeAcc >= 1 ? 1 : 0;
+      if (procs > 0) {
+        crimsonSwipeAcc -= procs;
+        crimsonSwipeDamage = procs * (computeCrimsonSwipeDamage(mob, expectedArrowDamage, swipeInfo, steady.additivePercent)?.finalDamage || 0);
         // ...and that opening Swipe deals double damage, on the first hit only.
         if (hit === 1) crimsonSwipeDamage *= CRIMSON_SWIPE_FIRST_HIT_MULTIPLIER;
       }
@@ -927,7 +944,7 @@ export function simulateHitByHit(
     if (sources.venomousProc) {
       // Stacks cap at MAX_VENOMOUS_STACKS; a full-fight window runs past that, so the cap really binds
       // on the final hit.
-      const activeStacks = Math.min(hit, MAX_VENOMOUS_STACKS);
+      const activeStacks = Math.min(hit + halfStride, MAX_VENOMOUS_STACKS);
       const perStack = computeVenomousProcDamage(hitSources, mob, procBase, useMasterMode)?.finalDamage || 0;
       venomousDamage = (perStack * activeStacks * DPS_HITS_PER_SECOND.venomous) / meleeHitsPerSecond;
     }
@@ -938,13 +955,18 @@ export function simulateHitByHit(
     // which varies hit to hit as Venomous stacks build and Execute/Prosecute ramps with draining HP%.
     const dps = totalDamage * meleeHitsPerSecond;
 
-    // How many hits this sample stands in for. Always 1 unless a sample budget is set and the fight
-    // is longer than it.
-    let weight = 1;
-    if (maxSamples && hasRealHp && samplesLeft > 1 && totalDamage > 0) {
-      const hitsLeft = Math.ceil(remainingHp / totalDamage);
-      weight = Math.max(1, Math.floor(hitsLeft / samplesLeft));
+    // The killing hit counts only for the share of it the mob had HP left for. Counting it whole
+    // made the average drop whenever more damage ended the fight a hit sooner, since the hit it
+    // removed is the strongest one (Execute and Venomous peak at the end), and the optimizer then
+    // hid the upgrade. A sampled run's last row is stretched to the kill the same way.
+    const kills = hasRealHp && totalDamage > 0 && (samplesLeft === 1 || totalDamage * weight >= remainingHp);
+    let hitsHere = weight;
+    if (kills) {
+      hitsHere = remainingHp / totalDamage;
+      if (maxSamples) weight = hitsHere;
     }
+    dealt += totalDamage * hitsHere;
+    hitsTaken += hitsHere;
 
     if (maxSamples ? samplesLeft > 0 : hit <= hitCount) {
       hits.push({
@@ -954,7 +976,7 @@ export function simulateHitByHit(
         // opening hit's damage at x=2. At 0, x=0 is the full-HP opening hit and the HP line drops at
         // x=1. The loop itself stays 1-based, since First Strike's window and Crimson Swipe's doubled
         // first proc both key off `hit`.
-        hit: hit - 1,
+        hit: Math.floor(hit) - 1,
         hpPercent,
         meleeDamage,
         executeProsecuteValue,
@@ -969,10 +991,9 @@ export function simulateHitByHit(
 
     // Stops on death, so a mob that dies inside the window isn't padded with hits that never happen;
     // the average below is then over the shorter fight.
-    if (hasRealHp) {
-      remainingHp = Math.max(0, remainingHp - totalDamage * weight);
-      if (remainingHp <= 0) break;
-    }
+    if (kills) break;
+    if (hasRealHp) remainingHp -= totalDamage * weight;
+    lastDamage = totalDamage;
     if (samplesLeft !== null) {
       samplesLeft -= 1;
       // The budget is also the iteration bound, so a build that deals no damage cannot spin here.
@@ -985,9 +1006,7 @@ export function simulateHitByHit(
   const maxDps = hits.length > 0 ? Math.max(...hits.map((h) => h.dps)) : null;
   const minDps = hits.length > 0 ? Math.min(...hits.map((h) => h.dps)) : null;
 
-  // How long the recorded hits span: the denominator for a fight-average DPS, exposed so callers
-  // don't re-derive it against a whole-fight duration instead.
-  const simulatedHits = hits.reduce((sum, h) => sum + h.weight, 0);
-  const elapsedSeconds = simulatedHits / meleeHitsPerSecond;
-  return { hits, hasRealHp, meleeHitsPerSecond, elapsedSeconds, maxDps, minDps };
+  // The fight's average DPS: what the optimizer ranks on and the Damage page shows.
+  const averageDps = hitsTaken > 0 ? (dealt / hitsTaken) * meleeHitsPerSecond : 0;
+  return { hits, hasRealHp, meleeHitsPerSecond, averageDps, maxDps, minDps };
 }

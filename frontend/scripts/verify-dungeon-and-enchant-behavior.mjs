@@ -1560,8 +1560,7 @@ try {
         hitCount,
         samples,
       );
-      const dealt = sim.hits.reduce((sum, h) => sum + h.totalDamage * h.weight, 0);
-      return dealt / sim.elapsedSeconds;
+      return sim.averageDps;
     };
 
     // Truncated: Prosecute wins by a wide margin purely because the window never leaves full HP.
@@ -1593,6 +1592,53 @@ try {
     // An unsampled run weights every hit at 1, so nothing above changes the graph's own numbers.
     const plain = simulateHitByHit(sourcesFor('execute'), mob, { weapon: { item: { category: 'SWORD' }, modifiers: {} } }, HP, 100, true, false, 40);
     assert.ok(plain.hits.every((h) => h.weight === 1), 'the graph walks real hits, one for one');
+  });
+
+  // 49b. More damage always averages more DPS. Counting the killing hit whole made the average fall
+  // each time a kill got a hit shorter, so the Optimizer read one more star as a loss and hid every
+  // star row (kiab27: Fiery Crimson at 2/1/1 stars against Voidgloom, 2026-12-18).
+  await check('A stronger hit always raises the fight average', () => {
+    const { simulateHitByHit, MAX_SIMULATED_HITS } = finalDamage;
+    const mob = { name: 'Dummy', types: [] };
+    const sourcesFor = (type, damage, extra = {}) => {
+      const baseStats = { damage, strength: 100, crit_damage: 0, crit_chance: 0, intelligence: 0, ability_damage: 0, bonus_attack_speed: 40 };
+      return {
+        baseStats,
+        dungeonizedBaseStats: baseStats,
+        masterDungeonizedBaseStats: baseStats,
+        mythologicalBaseStats: baseStats,
+        mythologicalDungeonizedBaseStats: baseStats,
+        mythologicalMasterDungeonizedBaseStats: baseStats,
+        additiveNonConditional: [],
+        additiveConditional: [],
+        weaponBonusNonConditional: [],
+        weaponBonusConditional: [],
+        multiplicative: [],
+        abilityMultiplicative: [],
+        dungeonClassStats: null,
+        executeProsecuteRate: { id: type, label: type, source: 'Weapon', type, ratePerLevel: 1 },
+        ...extra,
+      };
+    };
+    const sword = { weapon: { item: { category: 'SWORD' }, modifiers: {} } };
+    const average = (sources, hp, samples) => simulateHitByHit(sources, mob, sword, hp, 100, false, false, MAX_SIMULATED_HITS, samples).averageDps;
+    for (const type of ['execute', 'prosecute']) {
+      for (const hp of [300_000, 1_500_000, 5_000_000, 40_000_000]) {
+        for (const samples of [null, 40]) {
+          let last = 0;
+          for (let step = 0; step <= 60; step++) {
+            const dps = average(sourcesFor(type, 10_000 * 1.0015 ** step), hp, samples);
+            assert.ok(dps > last, `${type}, ${hp} HP, ${samples ?? 'every hit'}: step ${step} fell from ${last} to ${dps}`);
+            last = dps;
+          }
+        }
+      }
+    }
+
+    // First Strike lands once however long the fight is, not once per sampled stride.
+    const firstStrike = { additiveNonConditional: [{ id: 'weapon-first_strike', label: 'First Strike', source: 'Weapon', value: 300, firstHitOnly: true }] };
+    const gain = (samples) => average(sourcesFor('execute', 10_000, firstStrike), 40_000_000, samples) / average(sourcesFor('execute', 10_000), 40_000_000, samples) - 1;
+    assert.ok(gain(null) > 0 && Math.abs(gain(40) / gain(null) - 1) < 0.25, `First Strike is worth ${gain(null)} over the fight, got ${gain(40)} sampled`);
   });
 
   // 50. No em-dashes or en-dashes in source. User direction, and a rule nobody can hold in their

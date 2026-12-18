@@ -868,9 +868,7 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
       MAX_SIMULATED_HITS,
       OPTIMIZER_FIGHT_SAMPLES,
     );
-    // Weighted, since each sample stands in for a stride of hits.
-    const totalDealt = sim.hits.reduce((sum, h) => sum + h.totalDamage * h.weight, 0);
-    return { value: sim.elapsedSeconds > 0 ? totalDealt / sim.elapsedSeconds : 0, perHit: hitFinalDamage, sources };
+    return { value: sim.averageDps, perHit: hitFinalDamage, sources };
   }
 
   const dps = computeDpsBreakdown(sources, mob, loadout, modeConfig.useDungeonizedStats, modeConfig.useMasterMode);
