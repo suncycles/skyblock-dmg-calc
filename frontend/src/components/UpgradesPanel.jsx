@@ -340,7 +340,8 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
   const [sortBy, setSortBy] = useState('ratio');
   const [showPercent, setShowPercent] = useState(true);
   const [showFlat, setShowFlat] = useState(false);
-  const [showPerHit, setShowPerHit] = useState(false);
+  // Per Hit shows beside % DPS by default (user-set 2026-12-18).
+  const [showPerHit, setShowPerHit] = useState(true);
   const [showHitsSaved, setShowHitsSaved] = useState(false);
   const unit = METRIC_UNITS[getModeConfig(mode).metric] || 'DPS';
   // Hits to kill the target, offered only when its HP is known.
