@@ -2379,6 +2379,25 @@ try {
     assert.deepEqual(wolfRows.map((r) => r.label), ['Ankylosaurus (LEGENDARY) [Attempted Defense Calculation]'], 'no 1k row under a Defense cap');
   });
 
+  // 50w. The Optimizer's Per Hit is an ordinary hit: First Strike fires only on a fight's opening hit,
+  // so it raises the fight's DPS but not Per Hit (user direction 2026-12-18).
+  await check("The Optimizer's Per Hit leaves out First Strike", async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const lore = ['§9First Strike V', '§7Increases melee damage dealt by', '§a125% §7for the first hit on a', '§7mob.'];
+    const itemData = { ...EMPTY_ITEM_DATA, enchants: { levelData: { first_strike: [{ level: 5, lore }] } } };
+    const sword = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+100'] };
+    const withEnchants = (hexEnchantments) => ({ weapon: { item: sword, modifiers: { ...defaults.emptyModifiers(), hexEnchantments } } });
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const score = (loadout) => optimizerModule.computeModeDamageAndSources(loadout, itemData, build, modeConfig, mob);
+    const plain = await score(withEnchants([]));
+    const strike = await score(withEnchants([{ id: 'first_strike', level: 5, maxLevel: 5 }]));
+    assert.ok(strike.sources.additiveNonConditional.some((e) => e.firstHitOnly), 'First Strike V parsed');
+    assert.equal(strike.perHit, plain.perHit, 'Per Hit is unchanged by an opening-hit bonus');
+    assert.ok(strike.value > plain.value, "while the fight's DPS still counts it");
+  });
+
   // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
   // stars, and each row shows the gain and the price of that one step.
   await check('Kuudra armor upgrades one star at a time, then to the next tier at 0 stars', async () => {

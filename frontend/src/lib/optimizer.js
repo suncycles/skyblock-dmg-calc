@@ -825,9 +825,10 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
     dungeonClass: { id: build.dungeonClass, level: build.dungeonClassLevel },
   });
 
-  // The one hit the Damage page headlines for this mode, behind the panel's Per Hit view: the
-  // melee or arrow Final Damage, the Beam cut of it, or the Ability hit.
-  const hitFinalDamage = computeFinalDamage(sources, mob, modeConfig.useDungeonizedStats, modeConfig.useMasterMode).finalDamage;
+  // The one hit behind the panel's Per Hit view: the melee or arrow Final Damage, the Beam cut of
+  // it, or the Ability hit. First Strike, Triple Strike and Berserker's opener are left out: they land
+  // only on a fight's first hits, so Per Hit (and Hits Saved) show an ordinary hit (user direction 2026-12-18).
+  const hitFinalDamage = computeFinalDamage(sources, mob, modeConfig.useDungeonizedStats, modeConfig.useMasterMode, true).finalDamage;
 
   if (modeConfig.metric === 'ability') {
     const ability = computeAbilityDamage(sources, mob, loadout, modeConfig.useDungeonizedStats, modeConfig.useMasterMode);
