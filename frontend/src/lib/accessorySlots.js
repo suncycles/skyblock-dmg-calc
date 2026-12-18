@@ -12,7 +12,7 @@
 //     those slots they already have.
 //   - Redstone Miner (+4) and the Community Center account upgrades (+12): no coins, and the
 //     Hypixel API exposes neither, so they're counted as already owned.
-//   - Jacobus: +2 slots per purchase, 99 purchases, rising 1.5M -> 20M.
+//   - Jacobus: +2 slots per purchase, 99 purchases, rising 100k -> 10M.
 //   - The Accessory Size attribute (Hideonring Shard): +1 slot per level, 10 levels, priced from the
 //     live shard feed through the same attributeCostsByLevel the Optimizer already uses.
 // Numbers from the Accessory Bag and Jacobus wiki pages.
@@ -33,18 +33,16 @@ export const ASSUMED_FREE_SLOTS = 16;
 export const JACOBUS_SLOTS_PER_PURCHASE = 2;
 export const JACOBUS_MAX_PURCHASES = 99;
 
-// Cost of ONE purchase (+2 slots), by how many have been bought before it. 1.7615b for all 99.
-const JACOBUS_COST_BANDS = [
-  { throughPurchase: 1, coins: 1_500_000 },
-  { throughPurchase: 5, coins: 5_000_000 },
-  { throughPurchase: 10, coins: 8_000_000 },
-  { throughPurchase: 20, coins: 12_000_000 },
-  { throughPurchase: JACOBUS_MAX_PURCHASES, coins: 20_000_000 },
-];
+// Cost of ONE purchase (+2 slots): 100k, 250k, 500k, then 1M rising 500k a purchase, flat 10M from
+// the 22nd on. 875.35M for all 99 (user-supplied table, 2026-12-18).
+const JACOBUS_FIRST_PURCHASES = [100_000, 250_000, 500_000];
+const JACOBUS_STEP = 500_000;
+const JACOBUS_TOP_COST = 10_000_000;
 
 export function jacobusPurchaseCost(purchaseNumber) {
   if (!(purchaseNumber >= 1) || purchaseNumber > JACOBUS_MAX_PURCHASES) return null;
-  return JACOBUS_COST_BANDS.find((band) => purchaseNumber <= band.throughPurchase).coins;
+  if (purchaseNumber <= JACOBUS_FIRST_PURCHASES.length) return JACOBUS_FIRST_PURCHASES[purchaseNumber - 1];
+  return Math.min(JACOBUS_TOP_COST, (purchaseNumber - 2) * JACOBUS_STEP);
 }
 
 // The Accessory Size attribute: +1 slot per level (lib/attributes.js's `accessory_size`).
@@ -78,8 +76,8 @@ export function readSlotState(loadout, attributes) {
   return { used: owned.length, total, free: Math.max(0, total - owned.length), bagUpgradesPurchased, accessorySizeLevel };
 }
 
-// The cheapest slot money can buy right now, as coins-per-slot. Accessory Size is ~1.3M/slot against
-// Jacobus's 10M at his top band, so it wins until it's maxed - which is the "cheaper slots first"
+// The cheapest slot money can buy right now, as coins-per-slot: Jacobus's early purchases undercut
+// Accessory Size (~1.3M/slot), his 5M/slot top band doesn't - which is the "cheaper slots first"
 // rule this exists for. Returns null once both are exhausted (a 290-slot bag).
 // A Jacobus purchase buys TWO slots, so its per-slot price is halved rather than charging the
 // first accessory for both. The second slot then reads as free, which it effectively is.

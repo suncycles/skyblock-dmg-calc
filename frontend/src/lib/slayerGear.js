@@ -42,8 +42,12 @@ export const SLAYER_MINIBOSS_MOBS = [
   'Flare Demon', 'Kindleheart Demon', 'Burningsoul Demon',
 ];
 
-// Annihilation Cloak's Unrelenting Destruction: 1.05x against Slayer Bosses and Minibosses.
-export const ANNIHILATION_CLOAK_SLAYER_MULTIPLIER = 1.05;
+// Damage against Slayer Bosses and Minibosses: Annihilation Cloak's Unrelenting Destruction (1.05x)
+// and Destruction Cloak's Unending Destruction, the step below it (1.025x, user-confirmed 2026-12-18).
+export const SLAYER_CLOAK_MULTIPLIERS = {
+  ANNIHILATION_CLOAK: { value: 1.05, ability: 'Unrelenting Destruction' },
+  DESTRUCTION_CLOAK: { value: 1.025, ability: 'Unending Destruction' },
+};
 
 // Vengeful Monarch Necklace (still the _GLOVES id it had as gloves): every stat on the piece is
 // increased by 50% while fighting a Slayer Boss (user-confirmed 1.5x, 2026-12-13).

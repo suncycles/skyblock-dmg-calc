@@ -81,7 +81,7 @@ export default function DungeonBlessings() {
     {
       id: 'weirderTuba',
       label: 'Weirder Tuba',
-      detail: `+${WEIRDER_TUBA_STATS.strength} Strength, +${WEIRDER_TUBA_STATS.crit_damage} Crit Damage, +${WEIRDER_TUBA_STATS.bonus_attack_speed} Bonus Attack Speed`,
+      detail: `+${WEIRDER_TUBA_STATS.strength} Strength, +${WEIRDER_TUBA_STATS.crit_damage} Crit Damage, +${WEIRDER_TUBA_STATS.bonus_attack_speed} Attack Speed`,
     },
   ];
 

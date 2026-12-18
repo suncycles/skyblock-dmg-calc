@@ -112,6 +112,8 @@ export function prestigeUpgradeCost(fromItemId, toItemId, prestigeCosts) {
 }
 
 export function lookupCandidateCost(result, itemData) {
+  // Re-spending Tuning points costs nothing, price data or not.
+  if (result.category === 'Tune Optimize') return 0;
   const costs = itemData?.costs;
   if (!costs) return null;
   const { itemPrices = {}, reforgeCosts = {}, recombobulatorCost = null, petCosts = {}, starCosts = {}, prestigeCosts = {}, attributeCosts = {} } = costs;

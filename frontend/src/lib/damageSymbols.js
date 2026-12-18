@@ -51,7 +51,7 @@ export const MOB_TYPE_SYMBOLS = {
 export const KEYWORD_SYMBOLS = { ...STAT_SYMBOLS, ...MOB_TYPE_SYMBOLS };
 
 // Alternate spellings this app sees elsewhere for a canonical keyword above.
-const ALIASES = { 'Bonus Attack Speed': 'Attack Speed' };
+const ALIASES = { 'Bonus Attack Speed': 'Attack Speed' }; // the stat's old name
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

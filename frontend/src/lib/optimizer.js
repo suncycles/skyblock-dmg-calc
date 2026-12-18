@@ -81,7 +81,9 @@ import { derivePetDisplayName, getMaxPetLevel, MAX_GOLDEN_DRAGON_BANK_COINS, SHI
 import { formatItemName, formatCoinsShorthand } from './mcText';
 import { canRecombobulate } from './recombobulator';
 import { MAX_POTATO_BOOKS } from './books';
-import { getApplicableReforges, isReforgeApplicable } from './reforgeData';
+import { getApplicableReforges, isReforgeApplicable, STAT_LABELS } from './reforgeData';
+import { computeOptimalTuningForMp } from './tuningOptimizer';
+import { STAT_SYMBOLS } from './damageSymbols';
 import { FABLED_REFORGE_NAME, FABLED_CRIT_BONUS_MAX_PERCENT } from './reforges';
 import { getSpecialConfig } from './specialWeapons';
 import { countGemstoneSlots, getAllowedGemsForSlotType } from './gemstones';
@@ -237,6 +239,7 @@ const SLAYER_EQUIPMENT_PROGRESSION = {
   cloak: [
     [{ id: 'ENDER_CLOAK' }],
     [{ id: 'MOLTEN_CLOAK' }],
+    [{ id: 'DESTRUCTION_CLOAK' }],
     [{ id: 'DAVIDS_CLOAK', special: 50, rarityOverride: 'MYTHIC' }, { id: 'ANNIHILATION_CLOAK' }],
     [{ id: 'STARRED_ANNIHILATION_CLOAK' }],
   ],
@@ -1560,12 +1563,14 @@ async function evaluateMissingEnchantCandidates(loadout, itemData, build, modeCo
 // One For All's flat +500% weapon damage beats any single enchant swap, so the incremental
 // evaluators above can never displace it: dropping it to add one enchant is always a loss, even when
 // a full enchant loadout would win. This finds the cheapest loadout that does win:
-//  1. Rank every priced enchant applicable to this weapon (hex enchants + non-OFA ultimates) by
-//     standalone %DPS per coin from a bare baseline. The ordering is a heuristic, not load-bearing.
-//  2. Add them most-efficient-first, resolving each addition's "Conflicts:" lore against what is
-//     already picked and re-measuring the cumulative total against the pipeline after each addition -
-//     never assumed additive, since some enchants land in a multiplicative bucket.
-//  3. Stop as soon as the total crosses One For All's value, keeping the cheapest crossing found.
+//  1. Measure every level of every enchant applicable to this weapon (hex enchants + non-OFA
+//     ultimates) alone against a bare baseline, for its %DPS per coin. A heuristic, not load-bearing.
+//  2. Behind each ultimate (or none), add hex levels most-efficient-first, a level at a time,
+//     resolving each addition's "Conflicts:" lore against what is already picked and re-measuring the
+//     cumulative total against the pipeline after each addition - never assumed additive, since some
+//     enchants land in a multiplicative bucket.
+//  3. Stop on the cheapest step that crosses One For All's value, drop picks left unneeded, and keep
+//     the cheapest set over every ultimate.
 // Approximate rather than provably cheapest. Runs only when One For All is the weapon's current
 // ultimate, and for every metric except 'ability', where One For All contributes nothing.
 async function evaluateCheapestOneForAllAlternative(loadout, itemData, build, modeConfig, mob, baselineValue) {
@@ -1634,101 +1639,132 @@ async function evaluateCheapestOneForAllAlternative(loadout, itemData, build, mo
     if (results.length > 0) perIdLevels.set(id, results);
   }
 
-  // Phase 2: each id's free tier is taken unconditionally when it adds value, before the paid ranking
-  // - otherwise a free level's unbounded efficiency crowds out the paid levels that carry the real
-  // gains.
-  let currentModifiers = bareModifiers;
-  let currentValue = bareValue;
-  for (const [id, results] of perIdLevels) {
-    const free = results.find((r) => r.cost == null);
-    if (!free) continue;
-    currentModifiers = applyPick(currentModifiers, free);
-    currentValue = await computeModeDamage({ ...loadout, weapon: { ...weapon, modifiers: currentModifiers } }, itemData, build, modeConfig, mob);
-  }
-
-  // Phase 3: priced levels compete on cost-efficiency, measured as the increment over the same id's
-  // free tier from phase 2, since a paid level replaces that pick rather than stacking with it.
-  const paidCandidates = [];
-  for (const [id, results] of perIdLevels) {
-    const freeMarginal = Math.max(0, ...results.filter((r) => r.cost == null).map((r) => r.marginal));
-    let best = null;
-    for (const r of results) {
-      if (r.cost == null) continue;
-      const incremental = r.marginal - freeMarginal;
-      if (incremental <= 0) continue; // this paid level isn't even better than what's already free
-      const efficiency = incremental / r.cost;
-      if (!best || efficiency > best.efficiency) best = { ...r, efficiency };
-    }
-    if (best) paidCandidates.push(best);
-  }
-  paidCandidates.sort((a, b) => b.efficiency - a.efficiency);
-
-  for (const c of paidCandidates) {
-    if (currentValue > baselineValue) break;
-    currentModifiers = applyPick(currentModifiers, c);
-    currentValue = await computeModeDamage({ ...loadout, weapon: { ...weapon, modifiers: currentModifiers } }, itemData, build, modeConfig, mob);
-  }
-
-  // Phase 4: each id was collapsed to one best-efficiency level above, so a further upgrade of an id
-  // already picked (Sharpness VII after VI) never got a second look. Offers each picked id's next
-  // level, tested against the current state so interactions with the other picks are reflected,
-  // until the threshold is crossed or no id has a further upgrade.
-  let progressed = currentValue <= baselineValue;
-  while (currentValue <= baselineValue && progressed) {
-    progressed = false;
-    let bestUpgrade = null;
-    for (const [id, results] of perIdLevels) {
-      const currentEntry =
-        currentModifiers.ultimateEnchantment?.id === id ? currentModifiers.ultimateEnchantment : currentModifiers.hexEnchantments.find((e) => e.id === id);
-      const currentLevel = currentEntry?.level ?? 0;
-      for (const r of results) {
-        if (r.level <= currentLevel || r.cost == null) continue; // not a further upgrade, or already covered as free
-        const testModifiers = applyPick(currentModifiers, r);
-        const value = await computeModeDamage({ ...loadout, weapon: { ...weapon, modifiers: testModifiers } }, itemData, build, modeConfig, mob);
-        const gain = value - currentValue;
-        if (gain <= 0) continue;
-        const efficiency = gain / r.cost;
-        if (!bestUpgrade || efficiency > bestUpgrade.efficiency) bestUpgrade = { testModifiers, value, efficiency };
-      }
-    }
-    if (bestUpgrade) {
-      currentModifiers = bestUpgrade.testModifiers;
-      currentValue = bestUpgrade.value;
-      progressed = true;
-    }
-  }
-
-  // Phase 5: the set always carries First Strike or Triple Strike (user-set 2026-11-17). The walk
-  // above skips both whenever their opening-hit bonus is worth little over the fight, so one is
-  // added here: the cheapest level (a free Enchanting Table level first), then the one adding more,
-  // then the higher level, with Triple Strike winning a full tie.
+  const valueOf = (modifiers) => computeModeDamage({ ...loadout, weapon: { ...weapon, modifiers } }, itemData, build, modeConfig, mob);
   const STRIKE_IDS = ['triple_strike', 'first_strike'];
-  if (!currentModifiers.hexEnchantments.some((e) => STRIKE_IDS.includes(e.id.toLowerCase()))) {
-    let bestStrike = null;
-    for (const strikeId of STRIKE_IDS) {
-      const id = allIds.find((x) => x.toLowerCase() === strikeId);
-      if (!id) continue;
-      const levels = await fetchEnchantLevels(id, itemData.enchants);
-      if (levels.length === 0) continue;
-      const maxLevel = Math.max(...levels.map((l) => l.level));
-      for (const l of levels) {
-        const testModifiers = applyPick(currentModifiers, { id, level: l.level, maxLevel, lore: l.lore, isUltimate: false });
-        const value = await computeModeDamage({ ...loadout, weapon: { ...weapon, modifiers: testModifiers } }, itemData, build, modeConfig, mob);
-        const cost = enchantPrice(itemPrices, id, l.level) || 0;
-        const better =
-          !bestStrike ||
-          cost < bestStrike.cost ||
-          (cost === bestStrike.cost && (value > bestStrike.value || (value === bestStrike.value && l.level > bestStrike.level)));
-        if (better) bestStrike = { testModifiers, value, cost, level: l.level };
+
+  // Phases 2-6 build the cheapest winning set behind one fixed ultimate.
+  async function cheapestSetWith(ultimate) {
+    let currentModifiers = ultimate ? applyPick(bareModifiers, ultimate) : bareModifiers;
+    let currentValue = await valueOf(currentModifiers);
+    const held = new Map(); // id -> the hex pick in the set
+
+    // Phase 2: each id's free tier is taken unconditionally when it adds value, before the paid
+    // ranking - otherwise a free level's unbounded efficiency crowds out the paid levels that carry
+    // the real gains.
+    for (const results of perIdLevels.values()) {
+      const free = results.find((r) => r.cost == null);
+      if (!free || free.isUltimate) continue;
+      currentModifiers = applyPick(currentModifiers, free);
+      held.set(free.id, free);
+      currentValue = await valueOf(currentModifiers);
+    }
+
+    // Phase 3: paid levels compete on cost-efficiency, each a step up from the id's current pick: the
+    // standalone gain over that pick, for the price over it. Every higher level stays on offer after
+    // each pick, so Critical VII (a Pointy Eye) competes once Critical VI is in rather than losing to
+    // VI's 20k price up front. The step that crosses One For All gives way to the cheapest step that
+    // also crosses - the most efficient one can cost far more than what was needed.
+    while (currentValue <= baselineValue) {
+      const steps = [];
+      for (const results of perIdLevels.values()) {
+        for (const r of results) {
+          if (r.cost == null || r.isUltimate) continue;
+          const cur = held.get(r.id);
+          if (cur && cur.level >= r.level) continue;
+          const gain = r.marginal - (cur?.marginal || 0);
+          if (gain > 0) steps.push({ pick: r, gain, cost: Math.max(0, r.cost - (cur?.cost || 0)) });
+        }
+      }
+      if (steps.length === 0) break;
+      steps.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
+      let chosen = { step: steps[0], modifiers: applyPick(currentModifiers, steps[0].pick) };
+      chosen.value = await valueOf(chosen.modifiers);
+      if (chosen.value > baselineValue) {
+        const cheaper = steps.filter((st) => st.cost < chosen.step.cost).sort((a, b) => a.cost - b.cost);
+        for (const step of cheaper) {
+          const modifiers = applyPick(currentModifiers, step.pick);
+          const value = await valueOf(modifiers);
+          if (value > baselineValue) {
+            chosen = { step, modifiers, value };
+            break;
+          }
+        }
+      }
+      currentModifiers = chosen.modifiers;
+      currentValue = chosen.value;
+      held.set(chosen.step.pick.id, chosen.step.pick);
+    }
+
+    // Phase 5: the set always carries First Strike or Triple Strike (user-set 2026-11-17). The walk
+    // above skips both whenever their opening-hit bonus is worth little over the fight, so one is
+    // added here: the cheapest level (a free Enchanting Table level first), then the one adding more,
+    // then the higher level, with Triple Strike winning a full tie.
+    if (!currentModifiers.hexEnchantments.some((e) => STRIKE_IDS.includes(e.id.toLowerCase()))) {
+      let bestStrike = null;
+      for (const strikeId of STRIKE_IDS) {
+        const id = allIds.find((x) => x.toLowerCase() === strikeId);
+        if (!id) continue;
+        const levels = await fetchEnchantLevels(id, itemData.enchants);
+        if (levels.length === 0) continue;
+        const maxLevel = Math.max(...levels.map((l) => l.level));
+        for (const l of levels) {
+          const testModifiers = applyPick(currentModifiers, { id, level: l.level, maxLevel, lore: l.lore, isUltimate: false });
+          const value = await valueOf(testModifiers);
+          const cost = enchantPrice(itemPrices, id, l.level) || 0;
+          const better =
+            !bestStrike ||
+            cost < bestStrike.cost ||
+            (cost === bestStrike.cost && (value > bestStrike.value || (value === bestStrike.value && l.level > bestStrike.level)));
+          if (better) bestStrike = { testModifiers, value, cost, level: l.level };
+        }
+      }
+      if (bestStrike) {
+        currentModifiers = bestStrike.testModifiers;
+        currentValue = bestStrike.value;
       }
     }
-    if (bestStrike) {
-      currentModifiers = bestStrike.testModifiers;
-      currentValue = bestStrike.value;
+
+    if (currentValue <= baselineValue) return null; // exhausted every real candidate
+
+    // Phase 6: an early pick can be left unneeded by a later one, so each paid pick still in the set,
+    // priciest first, drops to its cheapest level - or out, unless it is the set's strike - that
+    // still beats One For All.
+    const paidPicks = [...held.values()]
+      .filter((p) => p.cost != null && currentModifiers.hexEnchantments.some((e) => e.id === p.id && e.level === p.level))
+      .sort((a, b) => b.cost - a.cost);
+    for (const pick of paidPicks) {
+      const without = { ...currentModifiers, hexEnchantments: currentModifiers.hexEnchantments.filter((e) => e.id !== pick.id) };
+      const lower = perIdLevels.get(pick.id).filter((r) => (r.cost ?? 0) < pick.cost).sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0));
+      for (const alt of [...(STRIKE_IDS.includes(pick.id.toLowerCase()) ? [] : [null]), ...lower]) {
+        const modifiers = alt ? applyPick(without, alt) : without;
+        const value = await valueOf(modifiers);
+        if (value > baselineValue) {
+          currentModifiers = modifiers;
+          currentValue = value;
+          break;
+        }
+      }
     }
+    return { modifiers: currentModifiers, value: currentValue };
   }
 
-  if (currentValue <= baselineValue) return []; // exhausted every real candidate - nothing beats it here
+  // The walk runs once per ultimate - none, or any level that adds damage - cheapest first: an
+  // ultimate's price doubles per level, too lumpy to walk a level at a time, and the cheapest set
+  // behind Chimera III can undercut a Chimera V that crosses alone. An ultimate that costs more than
+  // the best set so far can't win.
+  const setCost = (m) =>
+    [...(m.ultimateEnchantment ? [m.ultimateEnchantment] : []), ...m.hexEnchantments].reduce((sum, e) => sum + (enchantPrice(itemPrices, e.id, e.level) || 0), 0);
+  const ultimateOptions = [null, ...[...perIdLevels.values()].flat().filter((r) => r.isUltimate)].sort((a, b) => (a?.cost || 0) - (b?.cost || 0));
+  let best = null;
+  for (const ultimate of ultimateOptions) {
+    if (best && (ultimate?.cost || 0) >= best.cost) break;
+    const set = await cheapestSetWith(ultimate);
+    if (set && (!best || setCost(set.modifiers) < best.cost)) best = { ...set, cost: setCost(set.modifiers) };
+  }
+  if (!best) return []; // nothing beats it here
+  const currentModifiers = best.modifiers;
+  const currentValue = best.value;
+
   const { perHit } = await computeModeScore({ ...loadout, weapon: { ...weapon, modifiers: currentModifiers } }, itemData, build, modeConfig, mob);
 
   // Rebuilt from the final winning state rather than the walk's history, so a pick later removed by
@@ -1853,8 +1889,48 @@ async function evaluateEquipmentUltimateEnchantCandidates(loadout, itemData, bui
 // sets' Absolute Unit and Ankylosaurus.
 const SLAYER_POWER_STONE_IDS = new Set(['BLOODY', 'ITCHY', 'SCORCHING', 'SHADED', 'SILKY', 'STRONG', 'HURTFUL', 'LABGROWN']);
 
+const withTuning = (loadout, tuning) => ({ ...loadout, accessory: { ...loadout.accessory, modifiers: { ...loadout.accessory.modifiers, tuning } } });
+const sameTuning = (a = {}, b = {}) => Object.keys({ ...a, ...b }).every((stat) => (a[stat] || 0) === (b[stat] || 0));
+// "Scorching [Tune 100 ❁, 56 ☠, 22 ⚔]": the points spent per stat (user-set format, 2026-12-18).
+const withTuneLabel = (name, tuning = {}) => {
+  const spent = Object.entries(tuning)
+    .filter(([, points]) => points > 0)
+    .map(([stat, points]) => {
+      const label = STAT_LABELS[stat]?.label || stat;
+      return `${points} ${STAT_SYMBOLS[label]?.symbol || label}`;
+    });
+  return spent.length > 0 ? `${name} [Tune ${spent.join(', ')}]` : name;
+};
+
+// The accessory's Tuning points spent for damage (lib/tuningOptimizer.js), against the spread worn
+// now, or null when that spread already does as well. Re-spending them is free.
+async function bestTuningFor(loadout, itemData, build, modeConfig, mob) {
+  const { allocation } = await computeOptimalTuningForMp(loadout, itemData, build, modeConfig, mob, loadout.accessory.modifiers.magicalPower);
+  if (sameTuning(allocation, loadout.accessory.modifiers.tuning)) return null;
+  const tuned = withTuning(loadout, allocation);
+  const [score, worn] = await Promise.all([computeModeScore(tuned, itemData, build, modeConfig, mob), computeModeDamage(loadout, itemData, build, modeConfig, mob)]);
+  return score.value > worn ? { tuning: allocation, ...score } : null;
+}
+
+async function evaluateTuningCandidate(loadout, itemData, build, modeConfig, mob) {
+  if (!loadout.accessory) return [];
+  const best = await bestTuningFor(loadout, itemData, build, modeConfig, mob);
+  if (!best) return [];
+  return [
+    {
+      category: 'Tune Optimize',
+      slot: 'accessory',
+      label: withTuneLabel(loadout.accessory.item?.name ?? 'Re-spend', best.tuning),
+      value: best.value,
+      perHit: best.perHit,
+      apply: [{ type: 'setAccessoryTuning', tuning: best.tuning }],
+    },
+  ];
+}
+
 // Brute-forces every Power Stone (lib/accessoryPowers.js's STONE_POWERS) against the selected one,
-// narrowed to SLAYER_POWER_STONE_IDS for Slayer and Diana.
+// narrowed to SLAYER_POWER_STONE_IDS for Slayer and Diana. Each is scored with its own best Tuning
+// spread, since the Power's stats move where the points do the most.
 const POWER_STONE_RESTRICTED_MODES = new Set(['slayer', 'diana']);
 async function evaluatePowerStoneCandidates(loadout, itemData, build, modeConfig, mob, mode) {
   if (!loadout.accessory?.item) return [];
@@ -1870,16 +1946,17 @@ async function evaluatePowerStoneCandidates(loadout, itemData, build, modeConfig
     // Same {id, name, iconId, material} shape AccessoryPowerPicker.jsx's own selectItem call uses.
     const powerItem = { id: power.id, name: power.name, iconId: power.sourceItemId || null, material: power.sourceItemId ? 'SKULL' : 'BOOK' };
     const candidateLoadout = { ...loadout, accessory: { ...loadout.accessory, item: { ...loadout.accessory.item, id: power.id, name: power.name } } };
-    const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
+    const retuned = await bestTuningFor(candidateLoadout, itemData, build, modeConfig, mob);
+    const { value, perHit } = retuned || (await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob));
     results.push({
       category: 'Power Stone',
       slot: 'accessory',
-      label: power.name,
+      label: withTuneLabel(power.name, retuned ? retuned.tuning : loadout.accessory.modifiers.tuning),
       itemId: power.sourceItemId || null,
       material: power.sourceItemId ? 'SKULL' : 'BOOK',
       value,
       perHit,
-      apply: [{ type: 'selectItem', slot: 'accessory', item: powerItem }],
+      apply: [{ type: 'selectItem', slot: 'accessory', item: powerItem }, ...(retuned ? [{ type: 'setAccessoryTuning', tuning: retuned.tuning }] : [])],
     });
   }
   return results;
@@ -2546,6 +2623,7 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     armorUltimates,
     equipmentUltimates,
     powers,
+    tuning,
     stars,
     masterStars,
     armorReforges,
@@ -2583,6 +2661,7 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     evaluateArmorUltimateEnchantCandidates(loadout, itemData, build, modeConfig, mob, mode, baselineValue),
     evaluateEquipmentUltimateEnchantCandidates(loadout, itemData, build, modeConfig, mob, baselineValue),
     evaluatePowerStoneCandidates(loadout, itemData, build, modeConfig, mob, mode),
+    evaluateTuningCandidate(loadout, itemData, build, modeConfig, mob),
     evaluateStarsCandidates(loadout, itemData, build, modeConfig, mob),
     evaluateMasterStarsCandidates(loadout, itemData, build, modeConfig, mob),
     evaluateArmorReforgeCandidates(loadout, itemData, build, modeConfig, mob, baselineValue),
@@ -2636,6 +2715,7 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
       ...armorUltimates,
       ...equipmentUltimates,
       ...powers,
+      ...tuning,
       ...stars,
       ...recombs,
       ...petItems,

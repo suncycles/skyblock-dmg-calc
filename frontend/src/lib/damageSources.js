@@ -104,7 +104,7 @@ import {
   withFraggedBaseIds,
   SLAYER_BOSS_MOBS,
   SLAYER_MINIBOSS_MOBS,
-  ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+  SLAYER_CLOAK_MULTIPLIERS,
   VENGEFUL_MONARCH_ID,
   VENGEFUL_MONARCH_SLAYER_BOSS_BONUS,
 } from './slayerGear';
@@ -1633,13 +1633,14 @@ export async function collectDamageSources(
       });
     }
 
-    // Annihilation Cloak's Unrelenting Destruction.
-    if (equipped.item.id === 'ANNIHILATION_CLOAK') {
+    // Annihilation and Destruction Cloak's Slayer damage.
+    const slayerCloak = SLAYER_CLOAK_MULTIPLIERS[equipped.item.id];
+    if (slayerCloak) {
       out.multiplicative.push({
-        id: 'annihilation-cloak-slayer-damage',
-        label: `${itemLabel} (Unrelenting Destruction)`,
+        id: `${equipped.item.id.toLowerCase().replace(/_/g, '-')}-slayer-damage`,
+        label: `${itemLabel} (${slayerCloak.ability})`,
         source: slotLabel,
-        value: ANNIHILATION_CLOAK_SLAYER_MULTIPLIER,
+        value: slayerCloak.value,
         condition: [...SLAYER_BOSS_MOBS, ...SLAYER_MINIBOSS_MOBS].join(', '),
         conditionLabel: 'Slayer Bosses and Minibosses',
       });

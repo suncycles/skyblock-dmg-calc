@@ -54,11 +54,10 @@ export const STAT_LABELS = {
   ferocity: { label: 'Ferocity', color: 'c', isPercent: false },
   magic_find: { label: 'Magic Find', color: 'a', isPercent: false },
   speed: { label: 'Speed', color: 'f', isPercent: false },
-  // Real item lore prefixes this line "Bonus Attack Speed:" (not just "Attack Speed") - matters
-  // for every exact `^label:` lore-line match against real tooltip text (see
-  // lib/itemStatTotals.js's normalizeAttackSpeedLabel). The 'Bonus Attack Speed' -> 'Attack Speed'
-  // alias in lib/damageSymbols.js still highlights it correctly wherever it's displayed.
-  bonus_attack_speed: { label: 'Bonus Attack Speed', color: 'e', isPercent: true },
+  // The game's lore says "Attack Speed:" (it was "Bonus Attack Speed:" once), and every `^label:`
+  // lore match reads this label, so it stays the game's own word. Older text is renamed to it by
+  // lib/itemStatTotals.js's normalizeAttackSpeedLabel.
+  bonus_attack_speed: { label: 'Attack Speed', color: 'e', isPercent: true },
   ability_damage: { label: 'Ability Damage', color: 'a', isPercent: true },
 };
 
@@ -117,7 +116,13 @@ export function getApplicableReforges(reforges, item) {
 }
 
 // A reforge's stat bonus at a given item rarity, or null if not in its table.
+// NEU-REPO's reforge tables name Attack Speed `attack_speed`; the app's key is bonus_attack_speed,
+// so it is renamed here, the one place reforge stats are read.
 export function getReforgeStatBonus(reforge, tier) {
   if (!reforge || !reforge.reforgeStats) return null;
-  return reforge.reforgeStats[(tier || '').toUpperCase()] || null;
+  const stats = reforge.reforgeStats[(tier || '').toUpperCase()];
+  if (!stats) return null;
+  if (stats.attack_speed == null) return stats;
+  const { attack_speed: attackSpeed, ...rest } = stats;
+  return { ...rest, bonus_attack_speed: (rest.bonus_attack_speed || 0) + attackSpeed };
 }

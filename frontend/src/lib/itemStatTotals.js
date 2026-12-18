@@ -21,15 +21,11 @@ import { blingArmorBaseStatMultiplier } from './petData';
 // here and text is generated from them, never the reverse - no re-parsing rendered lore to recover
 // a number.
 
-// A few items label their innate attack-speed line "Attack Speed:" rather than "Bonus Attack
-// Speed:" (Deathripper Dagger) - the same stat under an inconsistent label. Normalized before this
-// module or the tooltip renderer parses a value, so every consumer sees one line.
+// The game renamed "Bonus Attack Speed:" to "Attack Speed:", so lore saved before the rename (an old
+// build's copy of an item) is renamed to match STAT_LABELS before this module or the tooltip
+// renderer parses a value, so every consumer sees one line.
 export function normalizeAttackSpeedLabel(lore) {
-  return (lore || []).map((line) => {
-    const plain = line.replace(/§./g, '');
-    if (!/^\s*Attack Speed:/.test(plain)) return line;
-    return line.replace(/^(\s*(?:§.)*)(Attack Speed:)/, '$1Bonus $2');
-  });
+  return (lore || []).map((line) => line.replace(/^(\s*(?:§.)*)Bonus (Attack Speed:)/, '$1$2'));
 }
 
 // "The One" (ultimate_the_one): "Grants +0.5/+1 Health and +0.1/+0.2 Strength per maxed out

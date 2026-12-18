@@ -1216,16 +1216,20 @@ try {
   });
   // 44. Accessory Bag slots (lib/accessorySlots.js): a new accessory needs
   // a slot, so when none is free its price carries the cheapest slot on the market. Accessory Size
-  // (~1.3M/slot) undercuts Jacobus (10M/slot at the top band) until it is maxed.
+  // (~1.3M/slot) undercuts Jacobus (5M/slot at the top band) until it is maxed.
   await check('A new accessory pays for its bag slot only when none is free', async () => {
     const { readSlotState, slotCostForNewAccessory, nextSlotPurchase, jacobusPurchaseCost } =
       await server.ssrLoadModule('/src/lib/accessorySlots.js');
 
-    assert.equal(jacobusPurchaseCost(1), 1_500_000);
-    assert.equal(jacobusPurchaseCost(20), 12_000_000, 'the 20th purchase is still 12M');
-    assert.equal(jacobusPurchaseCost(21), 20_000_000, '20M once 40 slots have been bought');
-    assert.equal(jacobusPurchaseCost(99), 20_000_000);
+    // Jacobus's own table: 100k, 250k, 500k, 1M, then +500k a purchase to 10M at the 22nd.
+    const jacobusTable = [100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 9000, 9500];
+    jacobusTable.forEach((k, i) => assert.equal(jacobusPurchaseCost(i + 1), k * 1000, `purchase ${i + 1}`));
+    assert.equal(jacobusPurchaseCost(22), 10_000_000);
+    assert.equal(jacobusPurchaseCost(99), 10_000_000);
     assert.equal(jacobusPurchaseCost(100), null, '99 purchases is the cap');
+    let jacobusTotal = 0;
+    for (let n = 1; n <= 99; n++) jacobusTotal += jacobusPurchaseCost(n);
+    assert.equal(jacobusTotal, 875_350_000, 'all 99 cost 875.35M');
 
     // 18 base + 42 (collection tier 8) + 16 free + 70 (35 Jacobus) + 10 (Accessory Size) = 156.
     const loadout = (owned) => ({
@@ -1242,7 +1246,7 @@ try {
     assert.equal(slotCostForNewAccessory(roomy, {}).coins, 0, 'free slots cost nothing');
 
     // Bag full, Accessory Size maxed -> the next slot is a Jacobus purchase, halved across its 2 slots.
-    assert.equal(slotCostForNewAccessory(full, {}).coins, 10_000_000);
+    assert.equal(slotCostForNewAccessory(full, {}).coins, 5_000_000);
 
     // Accessory Size not maxed -> its next level is cheaper, so that is what gets charged.
     const ladder = { costs: { attributeCostsByLevel: { accessory_size: [275_000, 825_000, 1_650_000, 2_475_000, 3_575_000, 4_675_000, 6_050_000, 7_700_000, 9_900_000, 13_200_000] } } };
@@ -2132,6 +2136,10 @@ try {
     const cloakSources = await damageSources.collectDamageSources({ cloak: gear(item('ANNIHILATION_CLOAK', 'CLOAK', 'LEGENDARY', [])) }, EMPTY_ITEM_DATA, { attributes: {} });
     const cloak = cloakSources.multiplicative.find((e) => e.id === 'annihilation-cloak-slayer-damage');
     assert.ok(cloak && near(cloak.value, 1.05) && cloak.condition.includes('Inferno Demonlord') && cloak.condition.includes('Sven Alpha'));
+    // Destruction Cloak is the step below it: 1.025x against the same targets.
+    const destruction = (await damageSources.collectDamageSources({ cloak: gear(item('DESTRUCTION_CLOAK', 'CLOAK', 'EPIC', [])) }, EMPTY_ITEM_DATA, { attributes: {} }))
+      .multiplicative.find((e) => e.id === 'destruction-cloak-slayer-damage');
+    assert.ok(destruction && near(destruction.value, 1.025) && destruction.condition === cloak.condition);
 
     // Vengeful Monarch: 35 Strength plus The One V's 0.2 per maxed collection (50 here, +10), +50%.
     const vengeful = (id) => ({
@@ -2217,6 +2225,105 @@ try {
     assert.ok(low.bonusAttackSpeed < optimizer.SLAYER_ATTACK_SPEED_TARGET);
     assert.ok(low.slots.necklace.find((r) => r.itemId === 'ENDER_NECKLACE')?.label.endsWith('[REACH 82⚔ ATKSPD]'), 'Attack Speed alone is marked');
     assert.ok(!low.slots.belt.find((r) => r.itemId === 'ENDER_BELT')?.label.includes('ATKSPD'), 'a harder hit is not');
+  });
+
+  // 50s. Every Attack Speed source lands on bonus_attack_speed. NEU-REPO's reforge tables call it
+  // `attack_speed`, and the game's lore says "Attack Speed:" where it once said "Bonus Attack Speed:",
+  // so a reader expecting one name silently dropped the other (every reforge's Attack Speed was 0).
+  await check('Attack Speed counts under either name', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const { getReforgeStatBonus } = await server.ssrLoadModule('/src/lib/reforgeData.js');
+    const { parseEnchantStatBonus } = await server.ssrLoadModule('/src/lib/enchantStats.js');
+    const blended = { reforgeName: 'Blended', itemTypes: 'EQUIPMENT', requiredRarities: ['EPIC'], reforgeStats: { EPIC: { strength: 1, attack_speed: 1 } } };
+    assert.deepEqual(getReforgeStatBonus(blended, 'EPIC'), { strength: 1, bonus_attack_speed: 1 });
+    const attackSpeedOf = async (item, reforge) => {
+      const loadout = { [item.slot]: { item, modifiers: { ...defaults.emptyModifiers(), reforge } } };
+      const sources = await damageSources.collectDamageSources(loadout, { ...EMPTY_ITEM_DATA, reforges: { Blended: blended } }, { attributes: {}, playerStats: {} });
+      return finalDamage.selectBaseStats(sources, false, false, { name: 'Zombie', types: ['Undead'] }).bonus_attack_speed || 0;
+    };
+    const belt = { slot: 'belt', id: 'TEST_BELT', name: 'Test Belt', material: 'STONE', category: 'BELT', tier: 'EPIC', lore: ['§7Strength: §c+10'] };
+    assert.equal(await attackSpeedOf(belt, 'Blended'), 1, 'a reforge adds its Attack Speed');
+    for (const label of ['Attack Speed', 'Bonus Attack Speed']) {
+      const sword = { slot: 'weapon', id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', `§7${label}: §e+40%`] };
+      assert.equal(await attackSpeedOf(sword, null), 40, `an item's own "${label}:" line`);
+    }
+    assert.deepEqual(parseEnchantStatBonus(['§7Grants §a+5 §7Attack Speed.']), null, 'a percent stat never parses as flat');
+    assert.deepEqual(parseEnchantStatBonus(['§7Increases Attack Speed by 5%.']), { bonus_attack_speed: 5 });
+  });
+
+  // 50t. The re-enchant set that replaces One For All once cut each enchant to its best-value level up
+  // front, so Critical VI (20k) always beat Critical VII (an 18M Pointy Eye), and VII never got a look
+  // before a pricier enchant crossed. Sharpness is inflated so plain enchants can reach One For All.
+  await check('The One For All alternative offers Critical VII before a pricier enchant', async () => {
+    const { emptyModifiers } = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const levelLore = (name, line, pct) => ['', `§9${name}`, `§7${line}`, `§a${pct}%§7.`, ''];
+    const crit = (level, pct) => ({ level, lore: levelLore(`Critical ${level}`, 'Increases §9☠ Crit Damage §7by', pct) });
+    const sharp = (level, pct) => ({ level, lore: levelLore(`Sharpness ${level}`, 'Increases melee damage dealt by', pct) });
+    const itemData = {
+      ...EMPTY_ITEM_DATA,
+      enchants: {
+        enchants: { SWORD: ['ultimate_one_for_all', 'critical', 'sharpness'] },
+        levelData: {
+          ultimate_one_for_all: [{ level: 1, lore: ['§7Removes all other enchants but', '§7increases your weapon damage by', '§a500%§7.'] }],
+          critical: [crit(5, 50), crit(6, 70), crit(7, 100)],
+          sharpness: [sharp(6, 280), sharp(7, 330)],
+        },
+      },
+      // Critical V and Sharpness VI are unpriced, so free. Sharpness VII is the better buy per coin,
+      // but Critical VII alone is enough and cheaper.
+      costs: { itemPrices: { ENCHANTMENT_CRITICAL_6: 20_000, POINTY_EYE: 18_000_000, ENCHANTMENT_SHARPNESS_7: 30_000_000 } },
+    };
+    const item = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Crit Chance: §9+70%'] };
+    const ofa = { id: 'ultimate_one_for_all', level: 1, maxLevel: 1 };
+    const loadout = { weapon: { item, modifiers: { ...emptyModifiers(), ultimateEnchantment: ofa, hexEnchantments: [] } } };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const { otherResults } = await optimizerModule.runOptimizer(loadout, itemData, build, 'slayer', { name: 'Zombie', types: ['Undead'] });
+    const set = otherResults.find((r) => r.category === 'Enchant Set');
+    assert.ok(set, 'a set beats One For All');
+    assert.deepEqual(set.apply.map((s) => `${s.id} ${s.level}`).sort(), ['critical 7', 'sharpness 6'], set.label);
+    assert.equal(set.cost, 18_000_000);
+  });
+
+  // 50u. Tuning points in the Optimizer: a free Tune Optimize row of its own re-spends the worn spread, and every Power Stone is
+  // scored with its own best spread, labeled "Strong [Tune 30 ☠, 20 ⚔]", its % measured from the
+  // worn setup so it includes the re-spend (user-set 2026-12-18), and applying it sets that spread.
+  await check('The Optimizer re-spends Tuning points, per Power Stone too', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { applyResultToState } = await server.ssrLoadModule('/src/lib/applyResult.js');
+    const item = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+50', '§7Crit Chance: §9+70%'] };
+    // 50 points (500 Magical Power), all in Intelligence, which a sword never reads.
+    const tuning = { ...defaults.emptyAccessoryModifiers().tuning, intelligence: 50 };
+    const loadout = {
+      weapon: { item, modifiers: defaults.emptyModifiers() },
+      accessory: { item: { id: 'FORTUITOUS', name: 'Fortuitous' }, modifiers: { ...defaults.emptyAccessoryModifiers(), magicalPower: 500, tuning } },
+    };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const { otherResults } = await optimizerModule.runOptimizer(loadout, EMPTY_ITEM_DATA, build, 'slayer', mob);
+    const worn = await optimizerModule.computeModeDamage(loadout, EMPTY_ITEM_DATA, build, modeConfig, mob);
+    const valueAfter = (row) => optimizerModule.computeModeDamage(applyResultToState({ loadout }, row, EMPTY_ITEM_DATA).loadout, EMPTY_ITEM_DATA, build, modeConfig, mob);
+    const spentOn = (row) => row.apply.find((s) => s.type === 'setAccessoryTuning')?.tuning;
+    const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+
+    const respend = otherResults.find((r) => r.category === 'Tune Optimize');
+    assert.ok(respend, 'a free re-spend row');
+    assert.equal(respend.cost, 0);
+    assert.match(respend.label, /^Fortuitous \[Tune \d+ /);
+    const points = spentOn(respend);
+    assert.equal(points.intelligence, 0, 'nothing left in Intelligence');
+    assert.equal(Object.values(points).reduce((a, b) => a + b, 0), 50, 'every point spent');
+    assert.ok(near(await valueAfter(respend), respend.value), 'applying it reaches its value');
+
+    const stones = otherResults.filter((r) => r.category === 'Power Stone');
+    assert.ok(stones.length > 0);
+    for (const row of stones) {
+      assert.ok(spentOn(row), `${row.label} sets its own spread`);
+      assert.match(row.label, / \[Tune .+\]$/);
+      assert.ok(near(await valueAfter(row), row.value), `${row.label} reaches its value`);
+      assert.ok(near(row.percentIncrease, (row.value / worn - 1) * 100), `${row.label} is measured from the worn setup`);
+    }
   });
 
   // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
