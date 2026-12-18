@@ -2335,6 +2335,50 @@ try {
     }
   });
 
+  // 50v. Ankylosaurus gets two Optimizer rows at one price: its Defense-to-Strength estimate, and the
+  // same pet at 1k Defense (+500 Strength, the cap). An Absolute Unit set caps Defense at 400 or less,
+  // so that second row is dropped there (user direction 2026-12-18).
+  await check('Ankylosaurus has an Assumed 1k Defense row, except under an Absolute Unit set', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      pets: { ANKYLOSAURUS: { LEGENDARY: { 1: { statNums: { DEFENSE: 0.5 }, otherNums: [0.5] }, 100: { statNums: { DEFENSE: 50 }, otherNums: [50] } } } },
+      costs: { petCosts: { ANKYLOSAURUS: 50_000_000 } },
+    };
+    const sword = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+100', '§7Crit Damage: §9+100%'] };
+    // 100 Defense a piece: a real Defense estimate for the normal row, and the Wolfhound set's ids.
+    const armorSet = (prefix) => Object.fromEntries(
+      ['helmet', 'chestplate', 'leggings', 'boots'].map((slot) => [slot, { item: { id: `${prefix}_${slot.toUpperCase()}`, name: prefix, material: 'LEATHER', category: slot.toUpperCase(), tier: 'LEGENDARY', lore: ['§7Defense: §a+100'] }, modifiers: defaults.emptyModifiers() }]),
+    );
+    const weapon = { item: sword, modifiers: defaults.emptyModifiers() };
+    const base = { weapon, ...armorSet('TEST') };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const ankyRows = async (loadout) => (await optimizerModule.runOptimizer(loadout, catalog, build, 'slayer', mob)).slots.pet.filter((r) => r.itemId === 'ANKYLOSAURUS');
+
+    const rows = await ankyRows(base);
+    assert.equal(rows.length, 2);
+    const attempted = rows.find((r) => r.label === 'Ankylosaurus (LEGENDARY) [Attempted Defense Calculation]');
+    const assumed = rows.find((r) => r.label === 'Ankylosaurus (LEGENDARY) [Assumed 1k Defense]');
+    assert.ok(attempted && assumed, rows.map((r) => r.label).join(' / '));
+    assert.equal(attempted.cost, 50_000_000);
+    assert.equal(assumed.cost, attempted.cost, 'priced the same as the normal row');
+    assert.ok(assumed.value > attempted.value, 'a low-Defense build gains more at 1k Defense');
+
+    const strengthAt = async (gear, assumedDefense) => {
+      const pet = { item: { id: 'ANKYLOSAURUS_LEGENDARY', petId: 'ANKYLOSAURUS', name: 'Ankylosaurus', tier: 'LEGENDARY' }, modifiers: { ...defaults.emptyPetModifiers(), level: 100, assumedDefense } };
+      const sources = await damageSources.collectDamageSources({ ...gear, pet }, catalog, { attributes: {}, playerStats: {} });
+      return finalDamage.selectBaseStats(sources, false, false, mob).strength;
+    };
+    assert.equal((await strengthAt(base, 1000)) - (await strengthAt(base, 0)), 500, '1k Defense is +500 Strength');
+    const wolf = { weapon, ...armorSet('WOLFHOUND') };
+    assert.equal((await strengthAt(wolf, 1000)) - (await strengthAt(wolf, 0)), 200, "Wolfhound's 400 Defense cap still applies");
+
+    const wolfRows = await ankyRows(wolf);
+    assert.deepEqual(wolfRows.map((r) => r.label), ['Ankylosaurus (LEGENDARY) [Attempted Defense Calculation]'], 'no 1k row under a Defense cap');
+  });
+
   // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
   // stars, and each row shows the gain and the price of that one step.
   await check('Kuudra armor upgrades one star at a time, then to the next tier at 0 stars', async () => {

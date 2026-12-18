@@ -1405,7 +1405,9 @@ export async function collectDamageSources(
   const absoluteUnitSet = ABSOLUTE_UNIT_SETS.find((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids));
   out.playerDefense = Math.min(combinePlayerDefense(out.gearDefense + computeAccessoryDefense(loadout.accessory), playerStats, attributes, godPotionActive), absoluteUnitSet?.defenseCap ?? Infinity);
   if (loadout.pet?.item?.petId === 'ANKYLOSAURUS') {
-    const armoredTank = computeAnkylosaurusStrength(out.playerDefense, out.petOtherNums);
+    // assumedDefense is only set by the Optimizer's "[Assumed 1k Defense]" row; a set's cap still wins.
+    const defense = Math.min(loadout.pet.modifiers?.assumedDefense ?? out.playerDefense, absoluteUnitSet?.defenseCap ?? Infinity);
+    const armoredTank = computeAnkylosaurusStrength(defense, out.petOtherNums);
     addBaseStat(out, 'strength', armoredTank, 'Ankylosaurus (Armored Tank)');
   }
   addBaseStat(out, 'strength', computeForagingStrengthBonus(playerStats?.foragingLevel), 'Foraging Level');

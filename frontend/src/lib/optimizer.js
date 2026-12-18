@@ -28,6 +28,7 @@ import { EQUIPMENT_SLOTS } from './equipmentSlots';
 import {
   VANQUISHED_SET,
   FINAL_DESTINATION_SET,
+  ABSOLUTE_UNIT_SETS,
   hasFullSet,
   countSetPieces,
   INFERNAL_CRIMSON_SET,
@@ -763,12 +764,14 @@ async function evaluateTieredProgression(
   for (const i of indices) {
     const tierCandidates = progression[i].filter((c) => !(i === effectiveIndex && currentIndex !== -1 && isCurrent(c)));
     for (const candidate of tierCandidates) {
-      const outcome = await evaluate(candidate);
-      if (!outcome) continue;
-      // A 0 baseline (Ability Damage from a weapon with no ability) has no % of baseline to compute;
-      // scaling the raw value keeps a positive number that ranks candidates by what they add.
-      const percentIncrease = baselineValue > 0 ? ((outcome.value - baselineValue) / baselineValue) * 100 : outcome.value * 100;
-      if (percentIncrease > 0.001) evaluated.push({ ...outcome, percentIncrease });
+      // One row, or several for a candidate offered under more than one assumption (Ankylosaurus).
+      for (const outcome of [await evaluate(candidate)].flat()) {
+        if (!outcome) continue;
+        // A 0 baseline (Ability Damage from a weapon with no ability) has no % of baseline to compute;
+        // scaling the raw value keeps a positive number that ranks candidates by what they add.
+        const percentIncrease = baselineValue > 0 ? ((outcome.value - baselineValue) / baselineValue) * 100 : outcome.value * 100;
+        if (percentIncrease > 0.001) evaluated.push({ ...outcome, percentIncrease });
+      }
     }
   }
   return evaluated;
@@ -1336,6 +1339,20 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
       },
     };
     const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
+    // Ankylosaurus turns Defense into Strength, which this app only estimates, so it gets a second row
+    // at 1k Defense (+500 Strength, its cap) priced the same. Not with an Absolute Unit set on, which
+    // caps Defense at 400 or less, so 1k can't happen.
+    if (candidate.petId === 'ANKYLOSAURUS') {
+      const name = `${derivePetDisplayName(candidate.petId)} (${tier})`;
+      const apply = [{ type: 'selectItem', slot: 'pet', item: petItem }];
+      const row = { category: 'Pet', slot: 'pet', itemId: candidate.petId, material: 'BONE', apply };
+      const rows = [{ ...row, label: `${name} [Attempted Defense Calculation]`, value, perHit }];
+      if (!ABSOLUTE_UNIT_SETS.some((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids))) {
+        const assumed = { ...candidateLoadout, pet: { ...candidateLoadout.pet, modifiers: { ...candidateLoadout.pet.modifiers, assumedDefense: 1000 } } };
+        rows.push({ ...row, label: `${name} [Assumed 1k Defense]`, ...(await computeModeScore(assumed, itemData, build, modeConfig, mob)) });
+      }
+      return rows;
+    }
     // Golden Dragon draws its strength from account state, so it gets two rows: this one at the
     // player's real bank and gold, and evaluateMaxGoldenDragonCandidate's at the ceiling. The apply
     // steps pin those values, since selectItem hands a freshly picked Golden Dragon maxed ones.
