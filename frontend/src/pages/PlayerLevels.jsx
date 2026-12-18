@@ -10,6 +10,7 @@ import {
   MAX_ENCHANTING_LEVEL,
   MAX_MINING_LEVEL,
   MAX_VIALS_OF_VENOM,
+  MAX_LIQUID_TUNING,
 } from '../lib/playerStats';
 import { MAX_GENERALS_MEDALLION_DIGITS } from '../lib/dungeonize';
 import { LONESOME_MINER_MAX_LEVEL, MINING_ISLANDS_LABEL } from '../lib/miningIslands';
@@ -206,6 +207,19 @@ export default function PlayerLevels() {
             max={MAX_VIALS_OF_VENOM}
             value={playerStats.vialsOfVenom || 0}
             onChange={(value) => setPlayerLevel('vialsOfVenom', value)}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-sm text-black" htmlFor="liquid-tuning">
+            Liquid Tuning <span className="text-xs text-neutral-600">(Not in API, +1 Tuning point each)</span>
+          </label>
+          <NumberInput
+            id="liquid-tuning"
+            max={MAX_LIQUID_TUNING}
+            value={playerStats.liquidTuning || 0}
+            onChange={(value) => setPlayerLevel('liquidTuning', value)}
             className={inputClass}
           />
         </div>

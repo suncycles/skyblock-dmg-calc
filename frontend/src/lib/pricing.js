@@ -241,8 +241,8 @@ export function lookupCandidateCost(result, itemData) {
       return total;
     }
     case 'Consumable': {
-      const price = priceOf(itemPrices, 'VIAL_OF_VENOM');
-      return price == null ? null : price * result.vials;
+      const price = priceOf(itemPrices, result.consumableId);
+      return price == null ? null : price * result.count;
     }
     case 'Pet Item': {
       const step = findStep(result.apply, 'setPetItem');

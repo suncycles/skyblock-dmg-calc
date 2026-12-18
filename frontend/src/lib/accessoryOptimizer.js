@@ -302,7 +302,8 @@ async function evaluateAccessoryCandidatesUncached(loadout, itemData, build, mod
   // Includes the Tuning Box attribute's flat point grant (computeTotalTuningPoints) for an accurate
   // absolute total; that portion cancels out of `extraPoints`, being added to both sides.
   const enrichments = accessorySlot.modifiers.enrichmentCount || 0;
-  const currentPoints = computeTotalTuningPoints(currentMp, build.attributes?.tuning_box, build.attributes?.echo_of_boxes, build.attributes?.echo_of_echoes, enrichments);
+  const liquidTuning = build.playerStats?.liquidTuning;
+  const currentPoints = computeTotalTuningPoints(currentMp, build.attributes?.tuning_box, build.attributes?.echo_of_boxes, build.attributes?.echo_of_echoes, enrichments, liquidTuning);
 
   const { allocation: baselineTuning, nextStat: baselineNextStat } = await computeOptimalTuning(loadout, itemData, build, modeConfig, mob, currentPoints);
   const tunedLoadout = { ...loadout, accessory: { ...accessorySlot, modifiers: { ...accessorySlot.modifiers, tuning: baselineTuning } } };
@@ -331,6 +332,7 @@ async function evaluateAccessoryCandidatesUncached(loadout, itemData, build, mod
       build.attributes?.echo_of_boxes,
       build.attributes?.echo_of_echoes,
       enrichments,
+      liquidTuning,
     );
     const extraPoints = newPoints - currentPoints;
     const candidateTuning = extraPoints > 0 ? await topUpTuning(tunedLoadout, itemData, candidateBuild, modeConfig, mob, baselineTuning, extraPoints, tunedCritChance, hasOverload, baselineNextStat) : baselineTuning;

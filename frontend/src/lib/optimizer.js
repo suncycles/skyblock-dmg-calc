@@ -73,6 +73,7 @@ import {
   MAX_TARANTULA_SLAYER_LEVEL,
   MAX_BLAZE_SLAYER_LEVEL,
   MAX_VIALS_OF_VENOM,
+  MAX_LIQUID_TUNING,
 } from './playerStats';
 import { isMiningIslandMob } from './miningIslands';
 
@@ -2423,10 +2424,36 @@ async function evaluateVialOfVenomCandidate(loadout, itemData, build, modeConfig
       category: 'Consumable',
       slot: 'accessory',
       label: `Vial of Venom (Not in API) ${current} → ${MAX_VIALS_OF_VENOM}`,
-      vials: MAX_VIALS_OF_VENOM - current,
+      consumableId: 'VIAL_OF_VENOM',
+      count: MAX_VIALS_OF_VENOM - current,
       value,
       perHit,
       apply: [{ type: 'setPlayerLevel', key: 'vialsOfVenom', value: MAX_VIALS_OF_VENOM }],
+    },
+  ];
+}
+
+// Liquid Tuning: drinking the rest of the 8, priced per bottle, with every Tuning point re-spent for
+// the mode. Not in the API either, so an imported account reads as 0 until the player enters it.
+async function evaluateLiquidTuningCandidate(loadout, itemData, build, modeConfig, mob) {
+  const current = Math.max(0, Math.min(MAX_LIQUID_TUNING, Math.floor(Number(build.playerStats?.liquidTuning) || 0)));
+  if (!loadout.accessory || current >= MAX_LIQUID_TUNING) return [];
+  const candidateBuild = { ...build, playerStats: { ...build.playerStats, liquidTuning: MAX_LIQUID_TUNING } };
+  const best = await bestTuningFor(loadout, itemData, candidateBuild, modeConfig, mob);
+  if (!best) return [];
+  return [
+    {
+      category: 'Consumable',
+      slot: 'accessory',
+      label: withTuneLabel(`Liquid Tuning (Not in API) ${current} → ${MAX_LIQUID_TUNING}`, best.tuning),
+      consumableId: 'LIQUID_TUNING',
+      count: MAX_LIQUID_TUNING - current,
+      value: best.value,
+      perHit: best.perHit,
+      apply: [
+        { type: 'setPlayerLevel', key: 'liquidTuning', value: MAX_LIQUID_TUNING },
+        { type: 'setAccessoryTuning', tuning: best.tuning },
+      ],
     },
   ];
 }
@@ -2647,14 +2674,19 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     armorReforges,
     weaponAndEquipmentReforges,
     recombs,
+    potatoBooks,
     petItems,
     fullSets,
     gemstones,
     attributes,
     essencePerkUpgrades,
     skillLevels,
+    collection,
     vialOfVenom,
+    liquidTuning,
     dungeonPotion,
+    // One name per evaluator below, in the same order: a missing one shifts every later result and
+    // silently drops the last ones (how Vial of Venom and the Potion rows went missing).
   ] = await Promise.all([
     evaluateWeaponProgressionCandidates(loadout, itemData, build, modeConfig, mob, mode, baselineValue),
     evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, mob, baselineValue, ARMOR_SLOTS, armorProgressionForMode(mode, loadout), 'Armor', mode),
@@ -2694,6 +2726,7 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
     evaluateSkillLevelCandidates(loadout, itemData, build, modeConfig, mob),
     evaluateCollectionCandidate(loadout, itemData, build, modeConfig, mob),
     evaluateVialOfVenomCandidate(loadout, itemData, build, modeConfig, mob),
+    evaluateLiquidTuningCandidate(loadout, itemData, build, modeConfig, mob),
     evaluatePotionCandidates(loadout, itemData, build, modeConfig, mob, baselineValue, baselinePerHit),
   ]);
 
@@ -2736,13 +2769,16 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
       ...tuning,
       ...stars,
       ...recombs,
+      ...potatoBooks,
       ...petItems,
       ...fullSets,
       ...gemstones,
       ...attributes,
       ...essencePerkUpgrades,
       ...skillLevels,
+      ...collection,
       ...vialOfVenom,
+      ...liquidTuning,
       ...dungeonPotion.filter((r) => r.percentIncrease == null),
     ]),
     ...withPercentUsing(weaponAndEquipmentReforges, reforgeBaselineValue, baselinePerHit * reforgeFabledFactor),

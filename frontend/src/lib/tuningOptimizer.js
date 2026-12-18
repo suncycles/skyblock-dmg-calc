@@ -191,6 +191,7 @@ export async function computeOptimalTuningForMp(loadout, itemData, build, modeCo
     build.attributes?.echo_of_boxes,
     build.attributes?.echo_of_echoes,
     loadout.accessory?.modifiers?.enrichmentCount,
+    build.playerStats?.liquidTuning,
   );
   return computeOptimalTuning(loadout, itemData, build, modeConfig, mob, totalPoints);
 }

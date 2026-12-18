@@ -2398,6 +2398,46 @@ try {
     assert.ok(strike.value > plain.value, "while the fight's DPS still counts it");
   });
 
+  // 50x. Liquid Tuning: +1 Tuning point per bottle, up to 8, not in the API (user direction
+  // 2026-12-18). The Optimizer offers drinking the rest, priced per bottle, with every point re-spent.
+  await check('Liquid Tuning adds Tuning points, and the Optimizer offers the rest', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { applyResultToState } = await server.ssrLoadModule('/src/lib/applyResult.js');
+    const { computeTotalTuningPoints } = await server.ssrLoadModule('/src/lib/accessoryPowers.js');
+    assert.equal(computeTotalTuningPoints(500, 0, 0, 0, 0, 3), 53, '500 Magical Power is 50 points, plus 3 bottles');
+    assert.equal(computeTotalTuningPoints(500, 0, 0, 0, 0, 12), 58, 'only 8 bottles count');
+
+    const item = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+50', '§7Crit Chance: §9+70%'] };
+    const tuning = { ...defaults.emptyAccessoryModifiers().tuning, strength: 53 };
+    const loadout = {
+      weapon: { item, modifiers: defaults.emptyModifiers() },
+      accessory: { item: { id: 'FORTUITOUS', name: 'Fortuitous' }, modifiers: { ...defaults.emptyAccessoryModifiers(), magicalPower: 500, tuning } },
+    };
+    const playerStats = { liquidTuning: 3, vialsOfVenom: 2 };
+    const build = { playerStats, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const itemData = { ...EMPTY_ITEM_DATA, costs: { itemPrices: { LIQUID_TUNING: 18_000_000, VIAL_OF_VENOM: 1_400_000 } } };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const { otherResults } = await optimizerModule.runOptimizer(loadout, itemData, build, 'slayer', mob);
+
+    const liquid = otherResults.find((r) => r.consumableId === 'LIQUID_TUNING');
+    assert.ok(liquid, 'a Liquid Tuning row');
+    assert.match(liquid.label, /^Liquid Tuning \(Not in API\) 3 → 8 \[Tune \d+ /);
+    assert.equal(liquid.cost, 5 * 18_000_000, 'the 5 bottles left');
+    const spread = liquid.apply.find((s) => s.type === 'setAccessoryTuning').tuning;
+    assert.equal(Object.values(spread).reduce((a, b) => a + b, 0), 58, 'all 58 points spent');
+    const applied = applyResultToState({ loadout, playerStats }, liquid, itemData);
+    assert.equal(applied.playerStats.liquidTuning, 8);
+    const after = await optimizerModule.computeModeDamage(applied.loadout, itemData, { ...build, playerStats: applied.playerStats }, modeConfig, mob);
+    assert.ok(Math.abs(after - liquid.value) <= 1e-9 * liquid.value, 'applying it reaches its value');
+
+    const vial = otherResults.find((r) => r.consumableId === 'VIAL_OF_VENOM');
+    assert.equal(vial?.cost, 3 * 1_400_000, 'Vial of Venom is still priced per vial');
+    // The Potion evaluator runs last, so its God Potion row is the first to go missing when
+    // runOptimizer's result names fall out of step with its evaluators.
+    assert.ok(otherResults.some((r) => r.category === 'Potion'), 'the God Potion row survives');
+  });
+
   // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
   // stars, and each row shows the gain and the price of that one step.
   await check('Kuudra armor upgrades one star at a time, then to the next tier at 0 stars', async () => {

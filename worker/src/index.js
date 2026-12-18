@@ -121,8 +121,8 @@ const PRICED_EXTRA_IDS = [
   "ENDSTONE_IDOL", "SEVERED_HAND", "FATEFUL_STINGER", "ENSNARED_SNAIL", "POINTY_EYE",
   // Potato Books: 1-10 are Hot, 11-15 Fuming (lib/pricing.js's 'Potato Books' case).
   "HOT_POTATO_BOOK", "FUMING_POTATO_BOOK",
-  // Vial of Venom, a 5-use +1 Crit Damage consumable (lib/pricing.js's 'Consumable' case).
-  "VIAL_OF_VENOM",
+  // Vial of Venom and Liquid Tuning, consumables drunk 5 and 8 times (lib/pricing.js's 'Consumable' case).
+  "VIAL_OF_VENOM", "LIQUID_TUNING",
 ];
 
 // The 6 combat gemstones x 5 tiers: evaluateGemstoneCandidates brute-forces all 30 per socket, so

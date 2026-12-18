@@ -48,6 +48,9 @@ export function getSkyblockLevelColor(level) {
 // Vial of Venom: a consumable worth +1 Crit Damage for good, drinkable 5 times (its own lore).
 export const MAX_VIALS_OF_VENOM = 5;
 
+// Liquid Tuning: a consumable worth +1 Tuning point for good, drinkable 8 times (its own lore).
+export const MAX_LIQUID_TUNING = 8;
+
 export const MAX_FORAGING_LEVEL = 57;
 
 // Foraging skill Strength reward: +1/level for 1-14, +2/level for 15-57 (55-57 user-confirmed).

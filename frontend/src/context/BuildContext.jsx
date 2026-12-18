@@ -417,6 +417,7 @@ function loadInitialPlayerStats() {
     generalsMedallionDigits: 0,
     blazetekkHamRadio: false,
     vialsOfVenom: 0,
+    liquidTuning: 0,
     riftTimecharms: null,
   };
   const stored = localStorage.getItem(PLAYER_STATS_KEY);
@@ -439,6 +440,7 @@ function loadInitialPlayerStats() {
       generalsMedallionDigits: typeof parsed.generalsMedallionDigits === 'number' ? parsed.generalsMedallionDigits : 0,
       blazetekkHamRadio: typeof parsed.blazetekkHamRadio === 'boolean' ? parsed.blazetekkHamRadio : false,
       vialsOfVenom: typeof parsed.vialsOfVenom === 'number' ? parsed.vialsOfVenom : 0,
+      liquidTuning: typeof parsed.liquidTuning === 'number' ? parsed.liquidTuning : 0,
       riftTimecharms: typeof parsed.riftTimecharms === 'number' ? parsed.riftTimecharms : null,
     };
   } catch (err) {
@@ -1546,7 +1548,7 @@ export function BuildProvider({ children }) {
     });
   }, []);
 
-  // Clamped so the sum of every stat's assigned points never exceeds the current Magical Power's total.
+  // Clamped so the sum of every stat's assigned points never exceeds the account's total points.
   const setAccessoryTuningPoint = useCallback(
     (statKey, points) => {
       updateSlotModifiers('accessory', (modifiers) => {
@@ -1555,6 +1557,8 @@ export function BuildProvider({ children }) {
           attributes.tuning_box,
           attributes.echo_of_boxes,
           attributes.echo_of_echoes,
+          modifiers.enrichmentCount,
+          playerStats.liquidTuning,
         );
         const otherPointsSpent = Object.entries(modifiers.tuning)
           .filter(([key]) => key !== statKey)
@@ -1563,7 +1567,7 @@ export function BuildProvider({ children }) {
         return { ...modifiers, tuning: { ...modifiers.tuning, [statKey]: clamped } };
       });
     },
-    [updateSlotModifiers, attributes.tuning_box, attributes.echo_of_boxes, attributes.echo_of_echoes],
+    [updateSlotModifiers, attributes.tuning_box, attributes.echo_of_boxes, attributes.echo_of_echoes, playerStats.liquidTuning],
   );
 
   // Bulk replace - the "Auto-Spend" action (see lib/tuningOptimizer.js) computes a whole
@@ -1633,6 +1637,7 @@ export function BuildProvider({ children }) {
       generalsMedallionDigits: 0,
       blazetekkHamRadio: false,
       vialsOfVenom: 0,
+      liquidTuning: 0,
       riftTimecharms: null,
       ...(state.playerStats || {}),
     };
