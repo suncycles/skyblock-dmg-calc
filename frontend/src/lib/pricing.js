@@ -138,8 +138,13 @@ export function lookupCandidateCost(result, itemData) {
     case 'Pet': {
       // Topping up a Golden Dragon's bank costs exactly the coins put in.
       if (result.bankDeposit != null) return result.bankDeposit;
+      // A suggested pet comes with the worn pet item, which is used up when applied, so it is a
+      // second purchase.
       const step = findStep(result.apply, 'selectItem');
-      return step ? priceOf(petCosts, step.item.petId) : null;
+      const held = findStep(result.apply, 'setPetItem');
+      const price = step ? priceOf(petCosts, step.item.petId) : null;
+      const heldPrice = held ? priceOf(itemPrices, held.petItemId) : 0;
+      return price == null || heldPrice == null ? null : price + heldPrice;
     }
     case 'Full Set': {
       const steps = (result.apply || []).filter((s) => s.type === 'selectItem');

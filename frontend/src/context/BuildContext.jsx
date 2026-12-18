@@ -515,6 +515,9 @@ export function BuildProvider({ children }) {
   // render that is already happening.
   const undoStackRef = useRef([]);
   const redoStackRef = useRef([]);
+  // True from a click's first change until the click is handled, so an Optimizer row that sets a slot
+  // in several calls is one Undo.
+  const undoOpenRef = useRef(false);
 
   // Every call site below calls `setLoadout(updater)`, function or value, exactly like the native
   // useState setter this replaces, so they all get Undo/Redo tracking without changes. A no-op
@@ -523,8 +526,14 @@ export function BuildProvider({ children }) {
     const prev = loadoutRef.current;
     const next = typeof update === 'function' ? update(prev) : update;
     if (next === prev) return;
-    undoStackRef.current.push(prev);
-    if (undoStackRef.current.length > MAX_LOADOUT_HISTORY) undoStackRef.current.shift();
+    if (!undoOpenRef.current) {
+      undoStackRef.current.push(prev);
+      if (undoStackRef.current.length > MAX_LOADOUT_HISTORY) undoStackRef.current.shift();
+      undoOpenRef.current = true;
+      queueMicrotask(() => {
+        undoOpenRef.current = false;
+      });
+    }
     redoStackRef.current = [];
     loadoutRef.current = next;
     setLoadoutRaw(next);
@@ -1309,8 +1318,8 @@ export function BuildProvider({ children }) {
 
   // Sets the combined Hot/Fuming Potato Book count (0-15).
   const setBookCount = useCallback(
-    (slot, count) => {
-      updateSlotModifiers(slot, (modifiers) => ({ ...modifiers, books: count }));
+    (slot, count, respectEditAll = true) => {
+      updateSlotModifiers(slot, (modifiers) => ({ ...modifiers, books: count }), respectEditAll);
     },
     [updateSlotModifiers],
   );

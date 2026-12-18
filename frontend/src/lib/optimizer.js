@@ -15,6 +15,7 @@ import { collectDamageSources } from './damageSources';
 import {
   computeAbilityDamage,
   computeDpsBreakdown,
+  isBowEquipped,
   computeFinalDamage,
   computeMageStaffBeamDamage,
   simulateHitByHit,
@@ -845,6 +846,12 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
     return { value: dps.beamProc.finalDamage, perHit, sources };
   }
 
+  // A bow fires at its own rate and carries no procs or ramps, so this is the Damage page's Bow DPS.
+  if (isBowEquipped(loadout)) {
+    const dps = computeDpsBreakdown(sources, mob, loadout, modeConfig.useDungeonizedStats, modeConfig.useMasterMode);
+    return { value: dps.bow, perHit: hitFinalDamage, sources };
+  }
+
   // The hit-by-hit simulation only matters when something varies hit to hit: Execute/Prosecute,
   // Venomous, a class bonus that ramps (Lust for Blood), or an opening-hit bonus (First/Triple
   // Strike, which the steady number leaves out entirely). Without any of them every iteration
@@ -1040,6 +1047,9 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
         // overstate a candidate's value enough to flip a real downgrade into an apparent upgrade.
         if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
         if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
+        // Books are Health and Defense on armor, and Ankylosaurus turns Defense into Strength.
+        const carriedBooks = category === 'Armor' ? currentModifiers?.books || 0 : 0;
+        if (carriedBooks) modifiers.books = carriedBooks;
         // Kuudra armor is ranked at the 0 stars it really starts with, since re-starring it costs far
         // more than the piece: each star is then its own row (evaluateStarsCandidates). Anything else
         // is cheap to star, so it is ranked at its max rather than losing to a starred current item.
@@ -1072,6 +1082,7 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
           });
         }
         apply.push(...applyEnchantSteps(slot, carriedHex));
+        if (carriedBooks) apply.push({ type: 'setBookCount', slot, count: carriedBooks });
         // A Kuudra tier-up is a craft that consumes the worn piece, so it is priced from its recipe
         // (Essence + Kuudra Teeth + coin fee) rather than the new tier's auction price. Which piece is
         // consumed is stashed for lib/pricing.js to price. Same-family swaps only - leaving the family
@@ -1182,6 +1193,8 @@ async function evaluateFullSetCandidates(loadout, itemData, build, modeConfig, m
       // Clipped to the candidate's own slot count (clipGemstonesToSlots).
       if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
       if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
+      const carriedBooks = ARMOR_SLOTS.includes(slot) ? currentModifiers?.books || 0 : 0;
+      if (carriedBooks) modifiers.books = carriedBooks;
       candidateLoadout[slot] = { item: resolved, modifiers };
       apply.push({ type: 'selectItem', slot, item: resolved });
       // Keeps the applied outcome matching the ranked value (withDungeonizedIfRelevant).
@@ -1204,6 +1217,7 @@ async function evaluateFullSetCandidates(loadout, itemData, build, modeConfig, m
         });
       }
       apply.push(...applyEnchantSteps(slot, carriedHex));
+      if (carriedBooks) apply.push({ type: 'setBookCount', slot, count: carriedBooks });
     }
     if (!allResolved) continue; // catalog lookup failed - skip rather than guess
     const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
@@ -1307,6 +1321,25 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
   return results;
 }
 
+// Pet items that only work on one pet, so a swap to another pet can't keep them.
+const PET_ITEM_ONLY_ON = {
+  FOUR_EYED_FISH: 'GRIFFIN',
+  GRANDMAS_KNITTING_NEEDLE: 'GRANDMA_WOLF',
+  PET_ITEM_FLYING_PIG: 'PIG',
+  CONTRABAND: 'PRECURSOR_DRONE',
+  GRUNGLE: 'PRECURSOR_DRONE',
+  MINING_OFF_CAMERA: 'PRECURSOR_DRONE',
+};
+
+// The worn pet item on a suggested pet: what the pet is scored with, the step that puts it on, and
+// its name for the row's label. lib/pricing.js adds its price from the step.
+function carriedPetItem(loadout, petId, itemData) {
+  const id = loadout.pet?.modifiers?.petItem || null;
+  if (!id || (PET_ITEM_ONLY_ON[id] && PET_ITEM_ONLY_ON[id] !== petId)) return { id: null, steps: [], label: '' };
+  const name = itemData.petItems?.find((p) => p.id === id)?.name;
+  return { id, steps: [{ type: 'setPetItem', slot: 'pet', petItemId: id }], label: name ? ` + ${formatItemName(name)}` : '' };
+}
+
 // Pet candidates are compared at max rarity and max level. Golden Dragon's Legendary Treasure and
 // Shining Scales are the exception: they scale off the account's bank balance and Gold collection,
 // so the imported values are used, falling back to 0/0 without an import.
@@ -1325,6 +1358,7 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
     // (an import from before they were kept with the account put them only on the imported pet).
     const carriedBankCoins = build.goldenDragonInputs?.bankCoins ?? (loadout.pet?.modifiers?.bankCoins || 0);
     const carriedGoldCollection = build.goldenDragonInputs?.goldCollection ?? (loadout.pet?.modifiers?.goldCollection || 0);
+    const held = carriedPetItem(loadout, candidate.petId, itemData);
     const candidateLoadout = {
       ...loadout,
       pet: {
@@ -1332,7 +1366,7 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
         modifiers: {
           ...emptyPetModifiers(),
           level: getMaxPetLevel(candidate.petId),
-          petItem: loadout.pet?.modifiers?.petItem || null,
+          petItem: held.id,
           bankCoins: carriedBankCoins,
           goldCollection: carriedGoldCollection,
         },
@@ -1343,8 +1377,8 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
     // at 1k Defense (+500 Strength, its cap) priced the same. Not with an Absolute Unit set on, which
     // caps Defense at 400 or less, so 1k can't happen.
     if (candidate.petId === 'ANKYLOSAURUS') {
-      const name = `${derivePetDisplayName(candidate.petId)} (${tier})`;
-      const apply = [{ type: 'selectItem', slot: 'pet', item: petItem }];
+      const name = `${derivePetDisplayName(candidate.petId)} (${tier})${held.label}`;
+      const apply = [{ type: 'selectItem', slot: 'pet', item: petItem }, ...held.steps];
       const row = { category: 'Pet', slot: 'pet', itemId: candidate.petId, material: 'BONE', apply };
       const rows = [{ ...row, label: `${name} [Attempted Defense Calculation]`, value, perHit }];
       if (!ABSOLUTE_UNIT_SETS.some((set) => hasFullSet(loadout, ARMOR_SLOTS, set.ids))) {
@@ -1361,14 +1395,15 @@ async function evaluatePetCandidates(loadout, itemData, build, modeConfig, mob, 
       category: 'Pet',
       slot: 'pet',
       label: isGoldenDragon
-        ? `${derivePetDisplayName(candidate.petId)} [Uses your Bank and Gold]`
-        : `${derivePetDisplayName(candidate.petId)} (${tier})`,
+        ? `${derivePetDisplayName(candidate.petId)}${held.label} [Uses your Bank and Gold]`
+        : `${derivePetDisplayName(candidate.petId)} (${tier})${held.label}`,
       itemId: candidate.petId,
       material: 'BONE',
       value,
       perHit,
       apply: [
         { type: 'selectItem', slot: 'pet', item: petItem },
+        ...held.steps,
         ...(isGoldenDragon
           ? [
               { type: 'setPetBankCoins', slot: 'pet', value: carriedBankCoins },
@@ -1394,10 +1429,11 @@ async function evaluateMaxGoldenDragonCandidate(loadout, itemData, build, modeCo
     tier,
     material: 'BONE',
   };
+  const held = carriedPetItem(loadout, 'GOLDEN_DRAGON', itemData);
   const modifiers = {
     ...emptyPetModifiers(),
     level: getMaxPetLevel('GOLDEN_DRAGON'),
-    petItem: loadout.pet?.modifiers?.petItem || null,
+    petItem: held.id,
     bankCoins: MAX_GOLDEN_DRAGON_BANK_COINS,
     goldCollection: SHINING_SCALES_MAX_GOLD_COLLECTION,
   };
@@ -1439,7 +1475,7 @@ async function evaluateMaxGoldenDragonCandidate(loadout, itemData, build, modeCo
       category: 'Pet',
       slot: 'pet',
       // SHINING_SCALES_MAX_GOLD_COLLECTION and MAX_GOLDEN_DRAGON_BANK_COINS, the two inputs it maxes.
-      label: `${derivePetDisplayName('GOLDEN_DRAGON')} [100M Gold, 1B Bank]`,
+      label: `${derivePetDisplayName('GOLDEN_DRAGON')}${held.label} [100M Gold, 1B Bank]`,
       itemId: 'GOLDEN_DRAGON',
       material: 'BONE',
       value,
@@ -1448,6 +1484,7 @@ async function evaluateMaxGoldenDragonCandidate(loadout, itemData, build, modeCo
       unpriced: true,
       apply: [
         { type: 'selectItem', slot: 'pet', item: petItem },
+        ...held.steps,
         { type: 'setPetBankCoins', slot: 'pet', value: MAX_GOLDEN_DRAGON_BANK_COINS },
         { type: 'setPetGoldCollection', slot: 'pet', value: SHINING_SCALES_MAX_GOLD_COLLECTION },
       ],
@@ -2812,11 +2849,12 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
 // Reaching 82% Bonus Attack Speed (the 0.25s melee breakpoint) is Slayer's highest priority. While
 // the player is under it, a row whose only gain is a faster hit rate says so: it raises Bonus Attack
 // Speed and not one hit's damage, so past 82% it would be worth nothing. Only those rows are
-// re-scored, by applying their own steps to the baseline state.
+// re-scored, by applying their own steps to the baseline state. Not with a bow, which has no
+// threshold at 82.
 export const SLAYER_ATTACK_SPEED_TARGET = 82;
 export const ATTACK_SPEED_ONLY_NOTE = '[REACH 82⚔ ATKSPD]';
 async function attackSpeedOnlyMarker(mode, baselineAttackSpeed, baselineState, itemData, modeConfig, mob, attackSpeedOf) {
-  if (mode !== 'slayer' || baselineAttackSpeed >= SLAYER_ATTACK_SPEED_TARGET) return async (results) => results;
+  if (mode !== 'slayer' || isBowEquipped(baselineState.loadout) || baselineAttackSpeed >= SLAYER_ATTACK_SPEED_TARGET) return async (results) => results;
   return async (results) => {
     const marked = [];
     for (const r of results) {
@@ -2915,7 +2953,7 @@ export function applyOptimizerResult(build, result) {
         build.toggleRecombobulated(step.slot, false);
         break;
       case 'setBookCount':
-        build.setBookCount(step.slot, step.count);
+        build.setBookCount(step.slot, step.count, false);
         break;
       case 'setRecombobulated':
         build.toggleRecombobulated(step.slot, false, step.value);

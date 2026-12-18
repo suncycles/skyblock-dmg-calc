@@ -2497,6 +2497,101 @@ try {
     assert.ok(otherResults.some((r) => r.category === 'Potion'), 'the God Potion row survives');
   });
 
+  // 50y. Auto-Spend measures from the gear alone, so clicking it again gives the same spread, and it
+  // reaches the weapon's Attack Speed threshold whenever the points can: 82 for a sword, 100 for a bow.
+  // The kiab27 case: 51% from gear and 114 points is 104 into Attack Speed and 10 elsewhere.
+  await check('Auto-Spend is repeatable and fills Attack Speed to the threshold', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { computeOptimalTuning } = await server.ssrLoadModule('/src/lib/tuningOptimizer.js');
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const spend = async (category, attackSpeed, points) => {
+      const item = { id: 'TEST_WEAPON', name: 'Test', material: 'STONE', category, tier: 'EPIC', lore: ['§7Damage: §c+300', '§7Strength: §c+1700', '§7Crit Damage: §9+1200%', '§7Crit Chance: §9+140%', `§7Attack Speed: §e+${attackSpeed}%`] };
+      let loadout = { weapon: { item, modifiers: defaults.emptyModifiers() }, accessory: { item: { id: 'STRONG', name: 'Strong' }, modifiers: defaults.emptyAccessoryModifiers() } };
+      const spreads = [];
+      for (let click = 0; click < 3; click++) {
+        const { allocation } = await computeOptimalTuning(loadout, EMPTY_ITEM_DATA, build, modeConfig, mob, points);
+        spreads.push(allocation);
+        loadout = { ...loadout, accessory: { ...loadout.accessory, modifiers: { ...loadout.accessory.modifiers, tuning: allocation } } };
+      }
+      assert.deepEqual(spreads[1], spreads[0], `${category}: the second click changes nothing`);
+      assert.deepEqual(spreads[2], spreads[0], `${category}: nor the third`);
+      assert.equal(Object.values(spreads[0]).reduce((a, b) => a + b, 0), points, 'every point spent');
+      return spreads[0].bonus_attack_speed;
+    };
+    assert.equal(await spend('SWORD', 51, 114), 104, '51 + 104 x 0.3 = 82.2');
+    assert.equal(await spend('SWORD', 10, 309), 240, '10 + 240 x 0.3 = 82, through three thresholds');
+    assert.equal(await spend('BOW', 65, 309), 117, '65 + 117 x 0.3 = 100.1');
+    assert.equal(await spend('SWORD', 82, 114), 0, 'nothing left to reach');
+    assert.equal(finalDamage.computeMeleeHitsPerSecond(81.99999999999999, {}), 4, 'float error still counts as 82');
+  });
+
+  // 50z. A suggested pet keeps the worn pet item: applying the row puts it on, and the price is the
+  // pet plus a second copy (user direction 2026-12-18). One that only fits another pet stays behind.
+  await check('Pet suggestions keep and price the worn pet item', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { applyResultToState } = await server.ssrLoadModule('/src/lib/applyResult.js');
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      pets: { ANKYLOSAURUS: { LEGENDARY: { 1: { statNums: { DEFENSE: 0.5 }, otherNums: [0.5] }, 100: { statNums: { DEFENSE: 50 }, otherNums: [50] } } } },
+      petItems: [{ id: 'CROCHET_TIGER_PLUSHIE', name: 'Crochet Tiger Plushie', lore: ['§7Grants §e+35 Attack Speed§7.'] }, { id: 'FOUR_EYED_FISH', name: 'Four-Eyed Fish', lore: [] }],
+      costs: { petCosts: { ANKYLOSAURUS: 35_000_000 }, itemPrices: { CROCHET_TIGER_PLUSHIE: 300_000, FOUR_EYED_FISH: 1_000_000_000 } },
+    };
+    const item = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+100', '§7Crit Damage: §9+100%'] };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const wearing = (petItem, itemData = catalog) => {
+      const loadout = { weapon: { item, modifiers: defaults.emptyModifiers() }, pet: { item: { id: 'GRIFFIN_LEGENDARY', petId: 'GRIFFIN', name: 'Griffin', tier: 'LEGENDARY' }, modifiers: { ...defaults.emptyPetModifiers(), level: 100, petItem } } };
+      return optimizerModule.runOptimizer(loadout, itemData, build, 'slayer', mob).then(({ slots }) => ({ loadout, row: slots.pet.find((r) => r.label.includes('[Assumed 1k Defense]')) }));
+    };
+    const { loadout, row } = await wearing('CROCHET_TIGER_PLUSHIE');
+    assert.equal(row.label, 'Ankylosaurus (LEGENDARY) + Crochet Tiger Plushie [Assumed 1k Defense]');
+    assert.equal(row.cost, 35_300_000, 'the pet plus its item');
+    const applied = applyResultToState({ loadout }, row, catalog).loadout;
+    assert.equal(applied.pet.modifiers.petItem, 'CROCHET_TIGER_PLUSHIE', 'applying it puts the item on');
+    applied.pet.modifiers.assumedDefense = 1000;
+    const value = await optimizerModule.computeModeDamage(applied, catalog, build, modeConfig, mob);
+    assert.ok(Math.abs(value - row.value) <= 1e-9 * row.value, 'applying it reaches its value');
+    assert.equal((await wearing(null)).row.cost, 35_000_000, 'no pet item, no extra cost');
+    const locked = (await wearing('FOUR_EYED_FISH')).row;
+    assert.equal(locked.cost, 35_000_000, "a Griffin's fish can't go on an Ankylosaurus");
+    assert.ok(!locked.apply.some((s) => s.type === 'setPetItem'));
+    const unpriced = { ...catalog, costs: { ...catalog.costs, itemPrices: {} } };
+    assert.equal((await wearing('CROCHET_TIGER_PLUSHIE', unpriced)).row.cost, '?', 'an unpriced item makes the total unknown');
+  });
+
+  // 50aa. An armor swap keeps the worn piece's Potato Books, like its reforge and enchants. They are
+  // Defense, which Ankylosaurus turns into Strength: without them a 1B Crown of Avarice ranked below a
+  // booked Primordial Helmet and vanished.
+  await check('Armor suggestions keep the worn Potato Books', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { applyResultToState } = await server.ssrLoadModule('/src/lib/applyResult.js');
+    const item = (id, category, lore) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      pets: { ANKYLOSAURUS: { LEGENDARY: { 1: { statNums: { DEFENSE: 0.5 }, otherNums: [0.5] }, 100: { statNums: { DEFENSE: 50 }, otherNums: [50] } } } },
+      armor: [item('CROWN_OF_AVARICE', 'HELMET', ['§7Health: §c+200', '§7Defense: §a+100'])],
+    };
+    const loadout = {
+      weapon: { item: item('TEST_SWORD', 'SWORD', ['§7Damage: §c+100', '§7Strength: §c+100', '§7Crit Damage: §9+100%']), modifiers: defaults.emptyModifiers() },
+      helmet: { item: item('PRIMORDIAL_HELMET', 'HELMET', ['§7Defense: §a+100', '§7Strength: §c+20']), modifiers: { ...defaults.emptyModifiers(), books: 15 } },
+      pet: { item: { id: 'ANKYLOSAURUS_LEGENDARY', petId: 'ANKYLOSAURUS', name: 'Ankylosaurus', tier: 'LEGENDARY' }, modifiers: { ...defaults.emptyPetModifiers(), level: 100 } },
+    };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    const mob = { name: 'Zombie', types: ['Undead'] };
+    const modeConfig = optimizerModule.getModeConfig('slayer');
+    const { slots } = await optimizerModule.runOptimizer(loadout, catalog, build, 'slayer', mob);
+    const crown = slots.helmet.find((r) => r.itemId === 'CROWN_OF_AVARICE' && r.special === 1_000_000_000);
+    assert.ok(crown, 'the 1B Crown is offered');
+    const applied = applyResultToState({ loadout }, crown, catalog).loadout;
+    assert.equal(applied.helmet.modifiers.books, 15, 'applying it keeps the books');
+    const valueWith = (books) => optimizerModule.computeModeDamage({ ...applied, helmet: { ...applied.helmet, modifiers: { ...applied.helmet.modifiers, books } } }, catalog, build, modeConfig, mob);
+    assert.ok(Math.abs((await valueWith(15)) - crown.value) <= 1e-9 * crown.value, 'and reaches its value');
+    assert.ok((await valueWith(0)) < crown.value, 'books count through Ankylosaurus');
+  });
+
   // 50r. Kuudra armor climbs one star at a time, then from its last star to the next tier at 0
   // stars, and each row shows the gain and the price of that one step.
   await check('Kuudra armor upgrades one star at a time, then to the next tier at 0 stars', async () => {

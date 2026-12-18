@@ -528,9 +528,8 @@ export function computeEnchantProcDamage(mob, meleeFinalDamage, proc) {
 }
 
 // Melee hit rate is not continuous in Bonus Attack Speed: per-hit time changes only at these
-// breakpoints and holds steady in between. Exported so lib/tuningOptimizer.js can spend points to
-// reach the next breakpoint as one lumpy move, since each point below a threshold shows no gain.
-export const MELEE_HIT_RATE_BREAKPOINTS = [
+// breakpoints and holds steady in between.
+const MELEE_HIT_RATE_BREAKPOINTS = [
   { threshold: 0, secondsPerHit: 0.5 },
   { threshold: 6, secondsPerHit: 0.45 },
   { threshold: 18, secondsPerHit: 0.4 },
@@ -559,17 +558,32 @@ const ATTACK_SPEED_CAP = 100;
 const THERMODYNAMIC_ATTACK_SPEED_CAP = 150;
 const THERMODYNAMIC_SET = ['THERMODYNAMIC_HELMET', 'THERMODYNAMIC_CHESTPLATE', 'THERMODYNAMIC_LEGGINGS', 'THERMODYNAMIC_BOOTS'];
 
+function attackSpeedCap(loadout) {
+  return hasFullSet(loadout, ARMOR_SLOTS, THERMODYNAMIC_SET) ? THERMODYNAMIC_ATTACK_SPEED_CAP : ATTACK_SPEED_CAP;
+}
+
 function cappedAttackSpeed(bonusAttackSpeed, loadout) {
-  const cap = hasFullSet(loadout, ARMOR_SLOTS, THERMODYNAMIC_SET) ? THERMODYNAMIC_ATTACK_SPEED_CAP : ATTACK_SPEED_CAP;
-  return Math.min(bonusAttackSpeed || 0, cap);
+  return Math.min(bonusAttackSpeed || 0, attackSpeedCap(loadout));
+}
+
+export function isBowEquipped(loadout) {
+  return (loadout.weapon?.item?.category || '').toUpperCase().includes('BOW');
+}
+
+// The Bonus Attack Speed values where the equipped weapon gets faster, up to the cap: what
+// lib/tuningOptimizer.js spends points to reach, since a point short of one changes nothing.
+export function attackSpeedThresholds(loadout) {
+  const breakpoints = isBowEquipped(loadout) ? BOW_SHOT_RATE_BREAKPOINTS : MELEE_HIT_RATE_BREAKPOINTS;
+  return breakpoints.map((bp) => bp.threshold).filter((threshold) => threshold <= attackSpeedCap(loadout));
 }
 
 // Both rates are a table lookup rather than a continuous scale: the value is whichever row's
 // threshold the capped Attack Speed has passed, so everything between two thresholds fires alike.
+// The hair of slack is for sums of 0.3 per Tuning point that land on 81.99999999999999.
 function ratePerSecond(breakpoints, clamped) {
   let secondsPerHit = breakpoints[0].secondsPerHit;
   for (const bp of breakpoints) {
-    if (clamped >= bp.threshold) secondsPerHit = bp.secondsPerHit;
+    if (clamped + 1e-6 >= bp.threshold) secondsPerHit = bp.secondsPerHit;
   }
   return 1 / secondsPerHit;
 }
@@ -644,7 +658,7 @@ export function computeDpsBreakdown(sources, mob, loadout, useDungeonizedStats =
   const isTerminator = sources.weaponId === 'TERMINATOR';
   // The weapon's category, exposed so DamageSources.jsx can label this DPS source "Arrow" or
   // "Melee". A loadout holds one weapon, so the two labels are mutually exclusive by construction.
-  const isBowWeapon = (loadout.weapon?.item?.category || '').toUpperCase().includes('BOW');
+  const isBowWeapon = isBowEquipped(loadout);
   const duplexMultiplier = 1 + (DUPLEX_DAMAGE_PERCENT_PER_LEVEL * duplexLevel) / 100;
   // Archer's bonus arrow (lib/dungeonClass.js): one plain extra arrow at the class's chance,
   // independent of Duplex and never boosted by it. On Terminator that is ONE arrow's worth, not a
@@ -802,7 +816,7 @@ export function simulateHitByHit(
   const duplexMultiplier = 1 + (DUPLEX_DAMAGE_PERCENT_PER_LEVEL * duplexLevel) / 100;
   const swipeInfo = computeCrimsonSwipeInfo(loadout, ARMOR_SLOTS);
   // Same bow-only Archer bonus arrow the DPS breakdown applies, per simulated hit.
-  const simIsBowWeapon = (loadout.weapon?.item?.category || '').toUpperCase().includes('BOW');
+  const simIsBowWeapon = isBowEquipped(loadout);
   const classBonusArrowChance = sources.dungeonClassStats?.bonusArrowChance || 0;
 
   const fireAspectRate = sources.fireAspectProc ? DPS_HITS_PER_SECOND.fireAspect / meleeHitsPerSecond : 0;
