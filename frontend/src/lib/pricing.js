@@ -46,16 +46,21 @@ function findStep(apply, type) {
 }
 
 // A few enchants' top level is applied by consuming a single-use item rather than a book, so it is
-// priced as that item: Ender Slayer 7, Smite 7, Venomous 7, Bane of Arthropods 7, and Critical 7
-// (Pointy Eye since Sven T5, replacing the old book's price). Venomous 7 has no NEU-REPO item file -
-// see enchantEffects.js's VENOMOUS_LEVELS.
+// priced as that item and named in its Optimizer row. Critical 7 and Butcher 7 are from Sven T5.
+// Each id also needs a price from the Worker (PRICED_EXTRA_IDS).
 const SPECIAL_ENCHANT_LEVEL_ITEMS = {
-  ender_slayer: { 7: 'ENDSTONE_IDOL' },
-  smite: { 7: 'SEVERED_HAND' },
-  venomous: { 7: 'FATEFUL_STINGER' },
-  bane_of_arthropods: { 7: 'ENSNARED_SNAIL' },
-  critical: { 7: 'POINTY_EYE' },
+  ender_slayer: { 7: { id: 'ENDSTONE_IDOL', name: 'End Stone Idol' } },
+  smite: { 7: { id: 'SEVERED_HAND', name: 'Severed Hand' } },
+  venomous: { 7: { id: 'FATEFUL_STINGER', name: 'Fateful Stinger' } },
+  bane_of_arthropods: { 7: { id: 'ENSNARED_SNAIL', name: 'Ensnared Snail' } },
+  critical: { 7: { id: 'POINTY_EYE', name: 'Pointy Eye' } },
+  butcher: { 7: { id: 'NATURE_SPIRIT', name: 'Nature Spirit' } },
 };
+
+// The item that raises an enchant to this level ({id, name}), or undefined when a book does.
+export function enchantLevelItem(id, level) {
+  return SPECIAL_ENCHANT_LEVEL_ITEMS[id.toLowerCase()]?.[level];
+}
 
 // Real coin price for one enchant at one level - the single source of truth for every caller, so the
 // special-item exceptions above only ever need handling in one place.
@@ -68,8 +73,8 @@ const ENCHANTING_TABLE_MAX_LEVEL = { smoldering: 5, butcher: 5 };
 
 export function enchantPrice(itemPrices, id, level) {
   if (level <= (ENCHANTING_TABLE_MAX_LEVEL[id.toLowerCase()] || 0)) return 0;
-  const specialItemId = SPECIAL_ENCHANT_LEVEL_ITEMS[id.toLowerCase()]?.[level];
-  if (specialItemId) return priceOf(itemPrices, specialItemId);
+  const levelItem = enchantLevelItem(id, level);
+  if (levelItem) return priceOf(itemPrices, levelItem.id);
   if (id.toLowerCase().startsWith('ultimate_')) {
     const tierOne = priceOf(itemPrices, `ENCHANTMENT_${id.toUpperCase()}_1`);
     if (tierOne != null) return tierOne * 2 ** (level - 1);

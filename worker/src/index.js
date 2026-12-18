@@ -117,8 +117,8 @@ const PRICED_EXTRA_IDS = [
   // A few enchants' top level is applied by consuming a single-use item rather than a book, so no
   // ENCHANTMENT_<name>_<level> price exists: Ender Slayer 7 (End Stone Idol), Smite 7 (Severed
   // Hand), Venomous 7 (Fateful Stinger), Bane of Arthropods 7 (Ensnared Snail), Critical 7 (Pointy
-  // Eye). See lib/pricing.js's SPECIAL_ENCHANT_LEVEL_ITEMS.
-  "ENDSTONE_IDOL", "SEVERED_HAND", "FATEFUL_STINGER", "ENSNARED_SNAIL", "POINTY_EYE",
+  // Eye), Butcher 7 (Nature Spirit). See lib/pricing.js's SPECIAL_ENCHANT_LEVEL_ITEMS.
+  "ENDSTONE_IDOL", "SEVERED_HAND", "FATEFUL_STINGER", "ENSNARED_SNAIL", "POINTY_EYE", "NATURE_SPIRIT",
   // Potato Books: 1-10 are Hot, 11-15 Fuming (lib/pricing.js's 'Potato Books' case).
   "HOT_POTATO_BOOK", "FUMING_POTATO_BOOK",
   // Vial of Venom and Liquid Tuning, consumables drunk 5 and 8 times (lib/pricing.js's 'Consumable' case).

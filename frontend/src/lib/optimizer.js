@@ -37,7 +37,7 @@ import {
   INFERNAL_CRIMSON_MAX_STACKS,
 } from './armorSetBonuses';
 import { resolveGearSummary } from './hypixelImport';
-import { lookupCandidateCost, enchantPrice } from './pricing';
+import { lookupCandidateCost, enchantPrice, enchantLevelItem } from './pricing';
 import { emptyModifiers, emptyPetModifiers } from './defaultModifiers';
 import {
   fetchEnchantLevels,
@@ -1492,6 +1492,12 @@ async function evaluateMaxGoldenDragonCandidate(loadout, itemData, build, modeCo
   ];
 }
 
+// "Smite VII (Severed Hand)": a level reached with an item rather than a book names the item.
+function enchantRowLabel(id, level) {
+  const item = enchantLevelItem(id, level);
+  return `${titleCaseEnchantId(id)} ${toRoman(level)}${item ? ` (${item.name})` : ''}`;
+}
+
 // Brute-forces the next level of each enchant already on the weapon. Enchants that aren't equipped
 // are left to the evaluators below, since enchant-slot availability isn't modeled.
 async function evaluateEnchantCandidates(loadout, itemData, build, modeConfig, mob) {
@@ -1512,7 +1518,7 @@ async function evaluateEnchantCandidates(loadout, itemData, build, modeConfig, m
     results.push({
       category: 'Enchant',
       slot: 'weapon',
-      label: `${titleCaseEnchantId(enchant.id)} ${toRoman(nextLevel)}`,
+      label: enchantRowLabel(enchant.id, nextLevel),
       value,
       perHit,
       apply: [{ type: 'applyEnchant', slot: 'weapon', id: enchant.id, level: nextLevel, maxLevel, removeIds: [] }],
@@ -1557,7 +1563,7 @@ async function evaluateMissingTypeBaneEnchantCandidates(loadout, itemData, build
     results.push({
       category: 'Enchant',
       slot: 'weapon',
-      label: `${titleCaseEnchantId(id)} ${toRoman(maxLevel)}`,
+      label: enchantRowLabel(id, maxLevel),
       value,
       perHit,
       apply: [{ type: 'applyEnchant', slot: 'weapon', id, level: maxLevel, maxLevel, removeIds }],
@@ -1605,7 +1611,7 @@ async function evaluateMissingEnchantCandidates(loadout, itemData, build, modeCo
     results.push({
       category: 'Enchant',
       slot: 'weapon',
-      label: `${titleCaseEnchantId(id)} ${toRoman(maxLevel)}`,
+      label: enchantRowLabel(id, maxLevel),
       value,
       perHit,
       apply: [{ type: 'applyEnchant', slot: 'weapon', id, level: maxLevel, maxLevel, removeIds }],
@@ -1825,7 +1831,7 @@ async function evaluateCheapestOneForAllAlternative(loadout, itemData, build, mo
   // a conflict leaves no stale entry. Only the first step clears One For All; the final picks are
   // mutually non-conflicting by construction.
   const finalEntries = [...(currentModifiers.ultimateEnchantment ? [currentModifiers.ultimateEnchantment] : []), ...currentModifiers.hexEnchantments];
-  const labels = finalEntries.map((e) => `${titleCaseEnchantId(e.id)} ${toRoman(e.level)}`);
+  const labels = finalEntries.map((e) => enchantRowLabel(e.id, e.level));
   const applySteps = finalEntries.map((e, i) => ({
     type: 'applyEnchant',
     slot: 'weapon',

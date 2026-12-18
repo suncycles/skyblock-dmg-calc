@@ -2351,6 +2351,41 @@ try {
     assert.ok(set, 'a set beats One For All');
     assert.deepEqual(set.apply.map((s) => `${s.id} ${s.level}`).sort(), ['critical 7', 'sharpness 6'], set.label);
     assert.equal(set.cost, 18_000_000);
+    assert.ok(set.label.includes('Critical VII (Pointy Eye)'), 'and names the item');
+  });
+
+  // 50ab. A level VII reached with an item instead of a book names that item in its row, whether the
+  // enchant is already on the weapon or missing, and the Worker sends the item's price.
+  await check('Level VII enchant rows name the item that gives them', async () => {
+    const { emptyModifiers } = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const worker = readFileSync(new URL('../../worker/src/index.js', import.meta.url), 'utf8');
+    const items = {
+      ender_slayer: ['ENDSTONE_IDOL', 'Ender Slayer VII (End Stone Idol)', 'Ender'],
+      smite: ['SEVERED_HAND', 'Smite VII (Severed Hand)', 'Undead'],
+      venomous: ['FATEFUL_STINGER', 'Venomous VII (Fateful Stinger)', 'Undead'],
+      bane_of_arthropods: ['ENSNARED_SNAIL', 'Bane Of Arthropods VII (Ensnared Snail)', 'Arthropod'],
+      critical: ['POINTY_EYE', 'Critical VII (Pointy Eye)', 'Undead'],
+      butcher: ['NATURE_SPIRIT', 'Butcher VII (Nature Spirit)', 'Animal'],
+      sharpness: ['ENCHANTMENT_SHARPNESS_7', 'Sharpness VII', 'Undead'],
+    };
+    const levels = (id) => [6, 7].map((level) => ({ level, lore: ['', `§9${id} ${level}`, '§7Increases melee damage dealt by', `§a${level * 10}%§7.`, ''] }));
+    const itemData = {
+      ...EMPTY_ITEM_DATA,
+      enchants: { enchants: { SWORD: Object.keys(items) }, levelData: Object.fromEntries(Object.keys(items).map((id) => [id, levels(id)])) },
+      costs: { itemPrices: Object.fromEntries(Object.values(items).map(([itemId], i) => [itemId, (i + 1) * 1_000_000])) },
+    };
+    const item = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Crit Chance: §9+70%'] };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [], collections: [] };
+    for (const [id, [itemId, label, type]] of Object.entries(items)) {
+      for (const hexEnchantments of [[{ id, level: 6, maxLevel: 7 }], []]) {
+        const loadout = { weapon: { item, modifiers: { ...emptyModifiers(), hexEnchantments } } };
+        const { otherResults } = await optimizerModule.runOptimizer(loadout, itemData, build, 'slayer', { name: 'Test Dummy', types: [type] });
+        const row = otherResults.find((r) => r.category === 'Enchant' && r.apply[0].id === id);
+        assert.equal(row?.label, label, `${id} from ${hexEnchantments.length ? 'VI' : 'nothing'}`);
+        assert.equal(row.cost, itemData.costs.itemPrices[itemId], `${id} costs its item`);
+      }
+      if (id !== 'sharpness') assert.ok(worker.includes(`"${itemId}"`), `the Worker prices ${itemId}`);
+    }
   });
 
   // 50u. Tuning points in the Optimizer: a free Tune Optimize row of its own re-spends the worn spread, and every Power Stone is
