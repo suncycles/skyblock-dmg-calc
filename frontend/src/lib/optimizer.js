@@ -793,8 +793,8 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
   // toggle, so every candidate is compared with it applied.
   const isCrimsonIsleTarget = !!mob?.types && (mob.types.includes('Infernal') || mob.types.includes('Magmatic'));
   const blazeCrimsonIsle = build.blazeCrimsonIsle || isCrimsonIsleTarget;
-  // Derived by location: gates the Lonesome Miner perk and a Mithril Golem pet to Mining Island
-  // targets (lib/miningIslands.js).
+  // Derived by location: gates the Lonesome Miner perk to Mining Island targets
+  // (lib/miningIslands.js).
   const onMiningIsland = isMiningIslandMob(mob?.name);
 
   const sources = await collectDamageSources(loadout, itemData, {

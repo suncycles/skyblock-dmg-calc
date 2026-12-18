@@ -672,12 +672,12 @@ try {
     assert.equal(parseDavidsCloakFromLore(['§7Health: §c+50', '§d§lMYTHIC CLOAK']).special, 0, 'no Strength line is 0');
     assert.deepEqual(parseDavidsCloakFromLore(null), { special: 0, rarityOverride: null });
   });
-  // 26. Mining Islands: two separate boosts (the HotM Lonesome Miner perk and a Mithril Golem
-  // pet) share one location gate. Both rates are pinned here because both were quoted 10x/0.5
-  // off before being checked against NEU-REPO and confirmed:
-  // hotmlayout.json's "(+ (* level 0.5) 4.5)" and petnums.json's LEGENDARY otherNums[1].
-  await check('Mining Island boosts and their location gate', () => {
-    const { lonesomeMinerPercent, mithrilGolemPercent, isMiningIslandMob, anyMiningIslandTarget } = miningIslands;
+  // 26. Mining Islands: the HotM Lonesome Miner perk's location gate. Its rate is pinned here because
+  // it was quoted off before being checked against NEU-REPO's hotmlayout.json "(+ (* level 0.5) 4.5)".
+  // Mithril Golem's second perk was a % boost on the same gate until it became flat Speed only
+  // (user-confirmed 2026-12-18), so a Golem there must add no Strength or Crit Damage.
+  await check('Mining Island boosts and their location gate', async () => {
+    const { lonesomeMinerPercent, isMiningIslandMob, anyMiningIslandTarget } = miningIslands;
 
     // Level 0 is "perk unbought" - NOT the formula's 4.5% intercept, the easy off-by-one here.
     assert.equal(lonesomeMinerPercent(0), 0, 'an unbought perk grants nothing');
@@ -686,10 +686,19 @@ try {
     assert.equal(lonesomeMinerPercent(999), 27, 'level is clamped to the cap');
     assert.equal(lonesomeMinerPercent(null), 0);
 
-    // 0.2%/level, so +20% at level 100 - the 2%/level figure belongs to Mithril Affinity.
-    assert.equal(mithrilGolemPercent(100), 20, 'level 100 is +20%, not +200%');
-    assert.equal(mithrilGolemPercent(1), 0.2);
-    assert.equal(mithrilGolemPercent(0), 0);
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const sword = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'EPIC', lore: ['§7Damage: §c+100', '§7Strength: §c+100', '§7Crit Damage: §9+100%'] };
+    const golemLoadout = {
+      weapon: { item: sword, modifiers: defaults.emptyModifiers() },
+      pet: { item: { id: 'MITHRIL_GOLEM;4', petId: 'MITHRIL_GOLEM', name: 'Mithril Golem', tier: 'LEGENDARY' }, modifiers: { ...defaults.emptyPetModifiers(), level: 100 } },
+    };
+    const statsOn = async (onMiningIsland, playerStats = {}) =>
+      finalDamage.selectBaseStats(await damageSources.collectDamageSources(golemLoadout, EMPTY_ITEM_DATA, { attributes: {}, playerStats, onMiningIsland }), false, false, { name: 'Automaton', types: [] });
+    const [off, on, miner] = await Promise.all([statsOn(false), statsOn(true), statsOn(true, { lonesomeMinerLevel: 45 })]);
+    assert.equal(on.strength, off.strength, 'a Mithril Golem adds no Strength on a Mining Island');
+    assert.equal(on.crit_damage, off.crit_damage, 'nor Crit Damage');
+    assert.ok(miner.strength > on.strength, 'while Lonesome Miner still does, so the gate is on');
 
     // The gate is by LOCATION, not by mob type - all three islands count, nothing else does.
     assert.equal(isMiningIslandMob('Diamond Goblin'), true, 'Dwarven Mines');

@@ -142,13 +142,7 @@ import {
   computeEchoBoost,
 } from './attributes';
 import { computeBlessingEffects, computeBlessingMultiplier } from './dungeonBlessing';
-import {
-  MINING_ISLAND_BOOST_STATS,
-  MINING_ISLANDS_LABEL,
-  MITHRIL_GOLEM_PET_ID,
-  lonesomeMinerPercent,
-  mithrilGolemPercent,
-} from './miningIslands';
+import { MINING_ISLAND_BOOST_STATS, MINING_ISLANDS_LABEL, lonesomeMinerPercent } from './miningIslands';
 import { computeFlatPerkStats, computeBanePercent, BANE_PERK } from './essencePerks';
 import { masterSkullStrengthPercent } from './masterSkull';
 
@@ -2012,8 +2006,7 @@ export async function collectDamageSources(
     statBoostSources.push({ percent: BLAZE_CRIMSON_ISLE_PERCENT, label: 'Blaze (In Crimson Isle)' });
   }
 
-  // Both Mining Island boosts - the HotM perk and the pet ability - share a target check and raise
-  // the same two stats, so they sit together, each with its own labelled row.
+  // Heart of the Mountain's Lonesome Miner, on Mining Island targets only.
   if (onMiningIsland) {
     const lonesomeMiner = lonesomeMinerPercent(playerStats?.lonesomeMinerLevel);
     if (lonesomeMiner > 0) {
@@ -2022,16 +2015,6 @@ export async function collectDamageSources(
         label: `Lonesome Miner ${playerStats.lonesomeMinerLevel} (On ${MINING_ISLANDS_LABEL})`,
         stats: MINING_ISLAND_BOOST_STATS,
       });
-    }
-    if (loadout.pet?.item?.petId === MITHRIL_GOLEM_PET_ID) {
-      const golem = mithrilGolemPercent(loadout.pet?.modifiers?.level);
-      if (golem > 0) {
-        statBoostSources.push({
-          percent: golem,
-          label: `Mithril Golem (On ${MINING_ISLANDS_LABEL})`,
-          stats: MINING_ISLAND_BOOST_STATS,
-        });
-      }
     }
   }
 

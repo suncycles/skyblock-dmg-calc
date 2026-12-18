@@ -1,11 +1,11 @@
-// "Mining Islands" - the zone group two separate combat boosts are gated on. Hypixel's own lore
-// uses this exact phrase for both (Lonesome Miner: "while on §bMining Islands§7"; Mithril Golem's
-// Subterranean Battler: "on §bMining Islands§7"), so it's the game's grouping, not this app's.
+// "Mining Islands" - the zone group Heart of the Mountain's Lonesome Miner boost is gated on. The
+// game's own lore uses this exact phrase ("while on §bMining Islands§7"), so it's the game's
+// grouping, not this app's. Mithril Golem's second perk used to be gated on it too, but now grants
+// only flat Speed (user-confirmed 2026-12-18), which never reaches damage, so it isn't modelled.
 //
-// Both boosts raise the same two stats here - Strength and Crit Damage.
-// The real perks are broader: Lonesome Miner's lore also lists Crit Chance, Defense and Health,
-// and Subterranean Battler says "all Combat Stats". Only the two that this calculator's damage
-// number actually turns on are modelled; widening either is a one-line change to its `stats`.
+// The boost raises Strength and Crit Damage here. The real perk also lists Crit Chance, Defense and
+// Health; only the two that this calculator's damage number turns on are modelled, and widening it
+// is a one-line change to its `stats`.
 
 import { MOB_LOCATIONS } from './mobLocations';
 
@@ -13,8 +13,7 @@ import { MOB_LOCATIONS } from './mobLocations';
 export const MINING_ISLAND_LOCATIONS = ['Dwarven Mines', 'Crystal Hollows', 'Deep Caverns'];
 export const MINING_ISLANDS_LABEL = 'Mining Islands';
 
-// Which stats both boosts raise - the same list for each, so they read as one group in the
-// breakdown even though they come from different sources.
+// Which stats the boost raises.
 export const MINING_ISLAND_BOOST_STATS = ['strength', 'crit_damage'];
 
 const MINING_ISLAND_SET = new Set(MINING_ISLAND_LOCATIONS);
@@ -43,17 +42,4 @@ export function lonesomeMinerPercent(level) {
   const n = Math.max(0, Math.min(LONESOME_MINER_MAX_LEVEL, Math.floor(Number(level) || 0)));
   if (n <= 0) return 0;
   return n * LONESOME_MINER_PERCENT_PER_LEVEL + LONESOME_MINER_BASE_PERCENT;
-}
-
-// Mithril Golem's "Subterranean Battler". 0.2%/level - +20% at level 100 - from NEU-REPO's
-// petnums.json (LEGENDARY otherNums[1]: 0.2 at level 1, 20 at level 100). Not otherNums[0], which
-// is Mithril Affinity's Mining Speed.
-// Tier-agnostic, matching how BLAZE_CRIMSON_ISLE_PERCENT already treats its pet. The real ladder
-// has no ability below RARE and gives RARE half this rate (0.1%/level); add a per-tier lookup here
-// if a Rare Mithril Golem ever needs to be accurate.
-export const MITHRIL_GOLEM_PET_ID = 'MITHRIL_GOLEM';
-export const MITHRIL_GOLEM_PERCENT_PER_LEVEL = 0.2;
-
-export function mithrilGolemPercent(petLevel) {
-  return Math.max(0, Number(petLevel) || 0) * MITHRIL_GOLEM_PERCENT_PER_LEVEL;
 }
