@@ -1990,8 +1990,14 @@ try {
       EMPTY_ITEM_DATA,
       { attributes: {} },
     );
-    const unearthed = sets.multiplicative.find((e) => e.id === 'unearthed');
-    assert.ok(unearthed && near(unearthed.value, 1.15) && unearthed.condition === 'Mythological', "each set counts alone: 3 Challenger's beats 2 Mythos");
+    const unearthed = sets.multiplicative.filter((e) => e.id.startsWith('unearthed'));
+    assert.deepEqual(unearthed.map((e) => [e.label, +e.value.toFixed(2), e.condition]), [
+      ['Mythos (2 pieces, Unearthed)', 1.1, 'Mythological'],
+      ["Challenger's (3 pieces, Unearthed)", 1.15, 'Mythological'],
+    ], 'each set is its own multiplier: 2 Mythos and 3 Challenger\'s is 1.1x and 1.15x');
+    const mob = { name: 'Minos Inquisitor', types: ['Mythological'] };
+    const applied = finalDamage.computeFinalDamage(sets, mob, false, false, true).appliedIds;
+    assert.ok(['unearthed-mythos', 'unearthed-challenger'].every((id) => [...applied].includes(id)), 'both apply to a Mythological mob');
     const sorrow = await damageSources.collectDamageSources(
       Object.fromEntries(armorSlots.ARMOR_SLOTS.map((slot, i) => [slot, piece(armorSetBonuses.SORROW_SET[i], slot.toUpperCase())])),
       EMPTY_ITEM_DATA,

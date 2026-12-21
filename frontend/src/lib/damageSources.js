@@ -1903,15 +1903,15 @@ export async function collectDamageSources(
       condition: 'Ghost',
     });
   }
-  const mythos = countWorn(MYTHOS_PIECES);
-  const challenger = countWorn(CHALLENGER_PIECES);
-  const unearthedPieces = Math.max(mythos, challenger);
-  if (unearthedPieces >= 2) {
+  // Each set is its own multiplier, so 2 Mythos and 3 Challenger's is 1.1x and 1.15x (user-confirmed).
+  for (const [key, name, ids] of [['mythos', 'Mythos', MYTHOS_PIECES], ['challenger', "Challenger's", CHALLENGER_PIECES]]) {
+    const pieces = countWorn(ids);
+    if (pieces < 2) continue;
     out.multiplicative.push({
-      id: 'unearthed',
-      label: `${mythos >= challenger ? 'Mythos' : "Challenger's"} (${unearthedPieces} pieces, Unearthed)`,
+      id: `unearthed-${key}`,
+      label: `${name} (${pieces} pieces, Unearthed)`,
       source: 'Armor',
-      value: unearthedMultiplier(unearthedPieces),
+      value: unearthedMultiplier(pieces),
       condition: 'Mythological',
     });
   }

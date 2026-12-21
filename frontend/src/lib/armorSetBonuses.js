@@ -41,7 +41,8 @@ export const MYTHOS_ARMOR_SET = ['MYTHOS_HELMET', 'MYTHOS_CHESTPLATE', 'MYTHOS_L
 export const CHALLENGER_ARMOR_SET = ['CHALLENGER_HELMET', 'CHALLENGER_CHESTPLATE', 'CHALLENGER_LEGGINGS', 'CHALLENGER_BOOTS'];
 
 // Mythos and Challenger's "Unearthed" (0.27.3, user-confirmed): armor and equipment both count, each
-// set on its own; 2 pieces deal 1.1x to Mythological mobs, +0.05x per piece up to 1.4x at 8.
+// set on its own and multiplied separately; 2 pieces deal 1.1x to Mythological mobs, +0.05x per piece
+// up to 1.4x at 8.
 export const MYTHOS_PIECES = [...MYTHOS_ARMOR_SET, 'MYTHOS_NECKLACE', 'MYTHOS_CLOAK', 'MYTHOS_BELT', 'MYTHOS_BRACELET'];
 export const CHALLENGER_PIECES = [...CHALLENGER_ARMOR_SET, 'CHALLENGER_NECKLACE', 'CHALLENGER_CLOAK', 'CHALLENGER_BELT', 'CHALLENGER_BRACELET'];
 export function unearthedMultiplier(pieces) {
