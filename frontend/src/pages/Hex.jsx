@@ -76,7 +76,7 @@ export default function Hex() {
   const { slot } = useParams();
   const navigate = useNavigate();
   const { itemData } = useItemData();
-  const { loadout, toggleRecombobulated, cleanModifiers, playerStats, targetMobs, maxedCollectionsCount } = useBuild();
+  const { loadout, toggleRecombobulated, cleanModifiers, playerStats, targetMobs, maxedCollectionsCount, essencePerks } = useBuild();
   const isMythologicalTarget = targetMobs.some((name) => (MOB_TYPES[name] || []).includes('Mythological'));
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const item = loadout[slot] && loadout[slot].item;
@@ -169,7 +169,7 @@ export default function Hex() {
     if (!item) return;
     const anchor = e.currentTarget;
     const token = ++hoverTokenRef.current;
-    const basePetStats = computeBasePetStats(loadout, itemData);
+    const basePetStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(loadout[slot], basePetStats);
     const manticoreClawBonus = computeManticoreClawBonus(loadout[slot], basePetStats);
     const lines = await buildFullItemTooltipLines(
@@ -185,6 +185,7 @@ export default function Hex() {
       petItemStatContext(loadout.pet, itemData),
       isMythologicalTarget,
       maxedCollectionsCount,
+      essencePerks,
     );
     if (hoverTokenRef.current === token) showTooltip(lines, anchor);
   }

@@ -40,11 +40,18 @@ export function parseEnchantStatBonus(descriptionLines) {
     if (statKey && STAT_LABELS[statKey].isPercent) return { [statKey]: parseFloat(m[2]) };
   }
 
-  m = /Grants \+([\d.]+) ([A-Za-z ]+?)\.?$/i.exec(text);
-  if (m) {
-    const statKey = findStatKeyByLabel(m[2]);
-    if (statKey && !STAT_LABELS[statKey].isPercent) return { [statKey]: parseFloat(m[1]) };
+  // Every "Grants" sentence, one stat or two ("Grants -15 Intelligence and +3 True Defense."), so
+  // Reflection's two sentences both count. A sentence is all or nothing: one condition on it
+  // ("per digit in your Accessory Power", "while out of combat") leaves a label that is no stat.
+  const grants = {};
+  for (const sentence of text.split(/\.(?:\s+|$)/)) {
+    m = /^Grants ([+-][\d.]+) ([A-Za-z ]+?)(?: and ([+-][\d.]+) ([A-Za-z ]+?))?$/i.exec(sentence.trim());
+    if (!m) continue;
+    const parts = m[3] ? [[m[1], m[2]], [m[3], m[4]]] : [[m[1], m[2]]];
+    const keys = parts.map(([, label]) => findStatKeyByLabel(label));
+    // Crit Chance is the one percent stat granted this way (Toxophilite, user-confirmed 2026-12-30).
+    if (keys.some((key) => !key || (STAT_LABELS[key].isPercent && key !== 'crit_chance'))) continue;
+    keys.forEach((key, i) => (grants[key] = (grants[key] || 0) + parseFloat(parts[i][0])));
   }
-
-  return null;
+  return Object.keys(grants).length > 0 ? grants : null;
 }

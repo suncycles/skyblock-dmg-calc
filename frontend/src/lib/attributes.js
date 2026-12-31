@@ -1,8 +1,8 @@
 // Hypixel Skyblock Attributes: Hunting shards syphoned to level an account-wide, non-item-bound
 // attribute 1-10. Only the damage-relevant subset is modeled - Ruler (per-Mob-Type % damage), the
 // Echo chain (relative boosts to Ruler, Elemental and Tuning Box), Strength and Intelligence
-// Elementals, Deadeye (bow-only), Warrior (melee-only, Deadeye's inverse), Elite (scoped to the 5
-// Slayer bosses, see lib/damageSources.js's ELITE_BOSS_MOBS), Unlimited Power/Energy/Torrent
+// Elementals, Deadeye (bow-only), Warrior (melee-only, Deadeye's inverse), Elite (every Boss-typed
+// mob, see lib/damageSources.js), Unlimited Power/Energy/Torrent
 // (post-everything multipliers on Strength/Crit Damage/Intelligence), Almighty (boosts all three
 // Unlimited attributes), Tuning Box (+Accessory Tuning points), Dominance and Attack Speed.
 // Lifeline is out of scope.

@@ -18,6 +18,7 @@ export const INDEXED_PAGES = {
   '/resources': { title: 'Calculations - SkyDmg', description: 'How SkyDmg works out damage, with worked comparisons between real items.' },
   '/credits': { title: 'Credits - SkyDmg', description: 'Where SkyDmg gets its item, price and mob data.' },
   '/privacy': { title: 'Privacy - SkyDmg', description: 'What SkyDmg stores and what it sends.' },
+  '/patches': { title: 'Patches - SkyDmg', description: 'Every change to SkyDmg, newest first.' },
   '/contact': { title: 'Contact - SkyDmg', description: 'Join the SkyDmg Discord or report a bug, a wrong number or a missing item.' },
 };
 

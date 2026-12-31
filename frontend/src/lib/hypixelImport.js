@@ -406,7 +406,9 @@ export async function buildWeaponInventoryList(raw, itemData) {
 // `attributes` is a {id: level} patch; `playerStats` patches the slayer and skill levels.
 // `selection.weaponIndex` picks one of `raw.weapons` (null = import no weapon, since there is no
 // slot to guess from). `selection.excludedSlots` (a Set of GEAR_SLOT_KEYS) leaves those slots
-// untouched, since importHypixelLoadout only patches the keys present in `loadout`.
+// untouched, since importHypixelLoadout only patches the keys present in `loadout`. An armor or
+// equipment slot with nothing worn comes back null, and so does the pet when the account has none,
+// so a previously imported account's piece can't linger there.
 // `selection.wardrobeSetIndex`/`wardrobeEquipmentSetIndex` source the armor/equipment slots from
 // `raw.wardrobeSets`/`raw.wardrobeEquipmentSets` rather than what is worn; both are the set's
 // in-game Wardrobe number, matched by `.index` rather than array position, since empty sets are
@@ -439,7 +441,10 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
   for (const slot of GEAR_SLOT_KEYS) {
     if (excluded.has(slot)) continue;
     const summary = bySlot[slot];
-    if (!summary) continue;
+    if (!summary) {
+      if (slot !== 'weapon') loadout[slot] = null;
+      continue;
+    }
     const item = resolveGearSummary(summary, itemData);
     if (!item) {
       skipped.push(summary.id);
@@ -457,6 +462,7 @@ export async function mapHypixelImportToLoadout(raw, itemData, selection = {}) {
   );
 
   const pet = petIndex != null ? raw.pets?.[petIndex] : null;
+  if (!raw.pets?.length) loadout.pet = null;
   if (pet) {
     loadout.pet = {
       item: {

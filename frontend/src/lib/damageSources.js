@@ -144,11 +144,9 @@ import {
 } from './attributes';
 import { computeBlessingEffects, computeBlessingMultiplier } from './dungeonBlessing';
 import { MINING_ISLAND_BOOST_STATS, MINING_ISLANDS_LABEL, lonesomeMinerPercent } from './miningIslands';
-import { computeFlatPerkStats, computeBanePercent, BANE_PERK } from './essencePerks';
+import { computeFlatPerkStats, computeBanePercent, computeInfusedDragonCritDamage, BANE_PERK } from './essencePerks';
 import { masterSkullStrengthPercent } from './masterSkull';
 
-// Elite's boss/miniboss condition, scoped to the 5 real Slayer bosses (no boss/miniboss flag exists on mobs).
-const ELITE_BOSS_MOBS = ['Inferno Demonlord', 'Voidgloom Seraph', 'Revenant Horror', 'Tarantula Broodfather', 'Sven Packmaster'];
 
 // Marker id for Fabled's randomized crit-damage bonus, pushed at 1x so the headline Final Damage
 // stays the no-bonus baseline; DamageSources.jsx uses it to compute the +15% max range.
@@ -526,6 +524,9 @@ async function collectBaseStats(loadout, itemData, catacombsLevel, tamingLevel, 
     const levels = itemData.pets?.[pet.petId]?.[pet.tier];
     const otherNums = computeOtherNums(levels, modifiers.level, maxLevel);
     let stats = computeAllPetStats(levels, modifiers.level, maxLevel);
+    // Infused Dragon lands before Shining Scales and the pet item, in the same order as computeBasePetStats.
+    const infusedDragon = computeInfusedDragonCritDamage(essencePerks, pet.petId);
+    if (infusedDragon) stats = { ...stats, CRIT_DAMAGE: (stats.CRIT_DAMAGE || 0) + infusedDragon };
     stats = applyGoldenDragonShiningScales(pet.petId, stats, modifiers.goldCollection);
     // computeBasePetStats does its own pet-item lookup and Primal Force application (petData.js)
     // rather than deriving from this file's `stats`, which keeps building the player's full Pet
@@ -1181,7 +1182,8 @@ function collectAttributeEntries(attributes, loadout, out, useDungeonizedStats, 
       label: 'Elite',
       source: 'Attribute',
       value: ELITE_RATE * eliteLevel,
-      condition: ELITE_BOSS_MOBS.join(', '),
+      // "Bosses and mini-bosses": every Boss-typed mob (user-confirmed 2026-12-30).
+      condition: 'Boss',
       // Displayed condition text; matching still uses the real boss names above.
       conditionLabel: 'bosses and minibosses',
     });
@@ -1363,8 +1365,8 @@ export async function collectDamageSources(
     mythologicalDungeonizeDelta: Object.fromEntries(TRACKED_STATS.map((key) => [key, 0])),
     mythologicalMasterDungeonizeDelta: Object.fromEntries(TRACKED_STATS.map((key) => [key, 0])),
     // Weapon-only Catacombs Stats Boost percentage for computeAbilityDamage's Base Ability Damage
-    // scaling - see the `abilityBaseDamageBoost` assignment in collectBaseStats. 0 when the equipped
-    // weapon isn't dungeonized, so the toggle never leaves it undefined.
+    // scaling - see the `abilityBaseDamageBoost` assignment in collectBaseStats. 0 until a weapon is
+    // equipped, so it is never undefined.
     abilityBaseDamageBoost: { withoutMaster: 0, withMaster: 0 },
     additiveNonConditional: [],
     additiveConditional: [],

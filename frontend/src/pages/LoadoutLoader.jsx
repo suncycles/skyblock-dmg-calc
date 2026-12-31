@@ -29,7 +29,7 @@ export default function LoadoutLoader() {
       })
       .catch((err) => {
         console.error('Failed to load shared loadout:', err);
-        setError('This loadout link looks invalid or corrupted.');
+        setError(err?.temporary ? "Couldn't load this link right now. Try again in a minute." : 'This loadout link looks invalid or corrupted.');
       });
   }, [code, itemData, itemDataLoading, loadFullState, navigate]);
 

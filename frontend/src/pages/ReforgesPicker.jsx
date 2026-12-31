@@ -33,12 +33,12 @@ export default function ReforgesPicker({ blacksmith }) {
   const reforgeSource = blacksmith ? itemData.reforges : itemData.reforgeStones;
   const noun = blacksmith ? 'blacksmith reforges' : 'reforge stones';
 
-  if (loading) return <PickerLoadingState title={blacksmith ? 'Blacksmith' : 'Reforges'} />;
-
   const applicable = useMemo(() => {
     if (!weapon) return [];
     return getApplicableReforges(reforgeSource, weapon);
   }, [reforgeSource, weapon]);
+
+  if (loading) return <PickerLoadingState title={blacksmith ? 'Blacksmith' : 'Reforges'} />;
 
   const totalPages = Math.max(1, Math.ceil(applicable.length / PAGE_SIZE));
   const pageReforges = applicable.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);

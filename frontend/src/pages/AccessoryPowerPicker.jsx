@@ -5,7 +5,7 @@ import { useTooltip } from '../context/TooltipContext';
 import { ALL_POWERS } from '../lib/accessoryPowers';
 import { STAT_LABELS, formatStatValue } from '../lib/reforgeData';
 import { fetchNeuItem } from '../lib/neuItems';
-import { parseShorthandNumber } from '../lib/numberInput';
+import NumberInput from '../components/NumberInput';
 import { formatItemName } from '../lib/mcText';
 import { SLOT_TEXTURES } from '../lib/icons';
 import WeaponIcon from '../components/WeaponIcon';
@@ -189,12 +189,11 @@ export default function AccessoryPowerPicker() {
           <label className="text-sm font-bold text-black" htmlFor="magical-power">
             Magical Power:
           </label>
-          <input
+          <NumberInput
             id="magical-power"
-            type="text"
-            inputMode="decimal"
-            value={magicalPower || ''}
-            onChange={(e) => setAccessoryMagicalPower(Math.max(0, parseShorthandNumber(e.target.value)))}
+            allowSuffix
+            value={magicalPower}
+            onChange={setAccessoryMagicalPower}
             placeholder="e.g. 2000"
             className="w-32 px-2 py-1 text-sm bg-black text-white border-2 border-neutral-700"
           />
@@ -205,12 +204,11 @@ export default function AccessoryPowerPicker() {
           <label className="text-sm font-bold text-black" htmlFor="dungeon-magical-power" title="Treasure, Scarf's, Master Skull, Catacombs Expert Ring, Auto Recombobulator, Wither Relic">
             From dungeon accessories:
           </label>
-          <input
+          <NumberInput
             id="dungeon-magical-power"
-            type="text"
-            inputMode="decimal"
-            value={dungeonMagicalPower || ''}
-            onChange={(e) => setAccessoryDungeonMagicalPower(Math.max(0, parseShorthandNumber(e.target.value)))}
+            allowSuffix
+            value={dungeonMagicalPower}
+            onChange={setAccessoryDungeonMagicalPower}
             placeholder="0"
             className="w-24 px-2 py-1 text-sm bg-black text-white border-2 border-neutral-700"
           />

@@ -36,6 +36,7 @@ import {
   INFERNAL_CRIMSON_SET,
   INFERNAL_CRIMSON_MIN_PIECES,
   INFERNAL_CRIMSON_MAX_STACKS,
+  computeCrimsonSwipeInfo,
 } from './armorSetBonuses';
 import { resolveGearSummary } from './hypixelImport';
 import { lookupCandidateCost, enchantPrice, enchantLevelItem } from './pricing';
@@ -926,7 +927,7 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
 
   // The hit-by-hit simulation only matters when something varies hit to hit: Execute/Prosecute,
   // Venomous, a class bonus that ramps (Lust for Blood), or an opening-hit bonus (First/Triple
-  // Strike, which the steady number leaves out entirely). Without any of them every iteration
+  // Strike, or Crimson Swipe's doubled opening proc, which the steady number leaves out entirely). Without any of them every iteration
   // sees identical sources and the fight average equals computeDpsBreakdown's steady number, so the
   // per-candidate cost is skipped.
   //
@@ -934,19 +935,25 @@ export async function computeModeDamageAndSources(loadout, itemData, build, mode
   // Prosecute falls, so cutting the fight short systematically favours whichever of the two happens
   // to be ahead at hit 40 instead of over the kill the player actually makes.
   const classRamps = (sources.dungeonClassStats?.lustForBloodMeleePerHitPercent || 0) > 0;
-  const opensStronger = sources.additiveNonConditional.some((e) => e.firstHitOnly);
+  const opensStronger = sources.additiveNonConditional.some((e) => e.firstHitOnly) || !!computeCrimsonSwipeInfo(loadout, ARMOR_SLOTS);
   if (startingHp && (sources.executeProsecuteRate || sources.venomousProc || classRamps || opensStronger)) {
-    const sim = simulateHitByHit(
-      sources,
-      mob,
-      loadout,
-      startingHp,
-      100,
-      modeConfig.useDungeonizedStats,
-      modeConfig.useMasterMode,
-      MAX_SIMULATED_HITS,
-      OPTIMIZER_FIGHT_SAMPLES,
-    );
+    // A fight no longer than the sample budget is walked hit by hit, as the Damage page walks it, so
+    // procs land on whole hits and the two agree; sampling spreads them as fractions, which over a
+    // short fight counts the wrong number of Crimson Swipes. Only a longer fight is sampled.
+    const runSim = (hitCount, maxSamples) =>
+      simulateHitByHit(
+        sources,
+        mob,
+        loadout,
+        startingHp,
+        100,
+        modeConfig.useDungeonizedStats,
+        modeConfig.useMasterMode,
+        hitCount,
+        maxSamples,
+      );
+    let sim = runSim(OPTIMIZER_FIGHT_SAMPLES, null);
+    if (sim.hits.length >= OPTIMIZER_FIGHT_SAMPLES) sim = runSim(MAX_SIMULATED_HITS, OPTIMIZER_FIGHT_SAMPLES);
     return { value: sim.averageDps, perHit: hitFinalDamage, sources };
   }
 
@@ -993,11 +1000,14 @@ function withRealisticInfernalStacks(build, baselinePieces, candidateLoadout) {
 }
 
 // Gemstones carry over like reforge and recomb, but a candidate can have fewer sockets than the
-// item it replaces, so carried gems are capped at the candidate's real slot count - otherwise the
-// ranking counts a gem the candidate cannot hold.
+// item it replaces, or sockets of another type, so a carried gem is kept only where the candidate's
+// socket at that index takes it (the same check setGemstone applies) - otherwise the ranking counts
+// a gem the candidate cannot hold.
 function clipGemstonesToSlots(gemstones, resolved) {
-  const slotCount = resolved?.gemstone_slots?.length || 0;
-  return gemstones.slice(0, slotCount);
+  const slots = resolved?.gemstone_slots || [];
+  return gemstones
+    .slice(0, slots.length)
+    .map((g, i) => (g && getAllowedGemsForSlotType(slots[i]?.slot_type).includes(g.gem) ? g : null));
 }
 
 // Dungeon-mode candidates are compared with their Catacombs Boost applied: a candidate built from
@@ -1130,8 +1140,9 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
         const candidateLoadout = { ...loadout, [slot]: { item: resolved, modifiers } };
         const candidateBuild = withRealisticInfernalStacks(build, baselineInfernalPieces, candidateLoadout);
         const { value, perHit } = await computeModeScore(candidateLoadout, itemData, candidateBuild, modeConfig, mob);
-        // No star apply step: selectItem resets Kuudra armor to 0 stars and persists them otherwise.
+        // The stars the value assumed are applied and priced with the swap (lib/pricing.js).
         const apply = [{ type: 'selectItem', slot, item: resolved }];
+        if (candidateMaxStars > 0) apply.push({ type: 'setStarCount', slot, count: candidateMaxStars });
         // Keeps the applied outcome matching what the ranked value assumed (withDungeonizedIfRelevant).
         if (modifiers.dungeonized) apply.push({ type: 'setDungeonized', slot, value: true });
         if (special != null) apply.push({ type: 'setSpecialValue', slot, value: special });
@@ -1270,7 +1281,7 @@ async function evaluateFullSetCandidates(loadout, itemData, build, modeConfig, m
       if (carriedUltimate) modifiers.ultimateEnchantment = carriedUltimate;
       const carriedHex = carriedHexEnchantments(currentModifiers, resolved, itemData);
       if (carriedHex.length) modifiers.hexEnchantments = carriedHex;
-      // Clipped to the candidate's own slot count (clipGemstonesToSlots).
+      // Clipped to the sockets the candidate really has (clipGemstonesToSlots).
       if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
       if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
       const carriedBooks = ARMOR_SLOTS.includes(slot) ? currentModifiers?.books || 0 : 0;
@@ -1322,6 +1333,9 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
   const currentModifiers = loadout.weapon?.modifiers;
   const currentId = loadout.weapon?.item?.id || null;
   const results = [];
+  // A mob with two types (Kada Knight: zombie and wolf) walks both chains, which share weapons, so
+  // each one is kept once, keyed as the armor walk dedupes.
+  const seenKeys = new Set();
   for (const progression of resolveChainsToWalk(chains, currentId)) {
     const currentIndex = findTierIndex(progression, (c) => c.id === currentId);
     const evaluated = await evaluateTieredProgression(progression, currentIndex, (c) => c.id === currentId, baselineValue, async (candidate) => {
@@ -1347,7 +1361,7 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
       if (carriedUltimate) modifiers.ultimateEnchantment = carriedUltimate;
       const carriedHex = carriedHexEnchantments(currentModifiers, resolved, itemData);
       if (carriedHex.length) modifiers.hexEnchantments = carriedHex;
-      // Clipped to the candidate's own slot count (clipGemstonesToSlots).
+      // Clipped to the sockets the candidate really has (clipGemstonesToSlots).
       if (currentModifiers?.gemstones?.length) modifiers.gemstones = clipGemstonesToSlots(currentModifiers.gemstones, resolved);
       if (currentModifiers?.recombobulated) modifiers.recombobulated = true;
       // Fragging the equipped weapon keeps its Potato Books (user-confirmed 2026-11-28); any other
@@ -1359,9 +1373,9 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
       if (candidateMaxStars > 0) modifiers.stars = candidateMaxStars;
       const candidateLoadout = { ...loadout, weapon: { item: resolved, modifiers } };
       const { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
-      // No star apply step: a weapon is never Kuudra armor, so selectItem persists the current stars,
-      // clamped to the candidate's cap. Only the ranked value assumes max stars.
+      // The stars the value assumed are applied and priced with the swap (lib/pricing.js).
       const apply = [{ type: 'selectItem', slot: 'weapon', item: resolved }];
+      if (candidateMaxStars > 0) apply.push({ type: 'setStarCount', slot: 'weapon', count: candidateMaxStars });
       // Keeps the applied outcome matching the ranked value (withDungeonizedIfRelevant).
       if (modifiers.dungeonized) apply.push({ type: 'setDungeonized', slot: 'weapon', value: true });
       if (reforgeName) apply.push({ type: 'applyReforge', slot: 'weapon', name: reforgeName });
@@ -1394,9 +1408,16 @@ async function evaluateWeaponProgressionCandidates(loadout, itemData, build, mod
         value,
         perHit,
         apply,
+        // Fragging keeps the worn weapon, so its stars are already paid for, like its books (user-confirmed 2026-12-30).
+        fromStars: FRAGGED_BASE_IDS[resolved.id] === currentId ? currentModifiers?.stars || 0 : 0,
       };
     });
-    results.push(...evaluated);
+    for (const r of evaluated) {
+      const key = `${r.itemId}:${r.special ?? ''}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      results.push(r);
+    }
   }
   return results;
 }
@@ -2280,7 +2301,8 @@ async function evaluateWeaponAndEquipmentReforgeCandidates(loadout, itemData, bu
       if (reforge.name === currentName) continue;
       const candidateLoadout = { ...loadout, [slot]: { ...equipped, modifiers: { ...equipped.modifiers, reforge: reforge.name } } };
       let { value, perHit } = await computeModeScore(candidateLoadout, itemData, build, modeConfig, mob);
-      if (reforge.name === FABLED_REFORGE_NAME) {
+      // The same test as the baseline's: an equipment candidate still wears the Fabled weapon.
+      if (hasFabledReforgeEquipped(candidateLoadout)) {
         value *= fabledMultiplierFor(modeConfig);
         perHit *= fabledMultiplierFor(modeConfig);
       }
@@ -2624,8 +2646,8 @@ const ALL_ATTRIBUTES = [
 ];
 
 // Attributes are compared at max level only - a level jump is bought as one stack of shards rather
-// than ground out one at a time. Cost is the Worker-precomputed shard price x shards to max
-// (worker/src/index.js's computeAttributeCosts, see lib/pricing.js's 'Attribute' case).
+// than ground out one at a time. Cost is the Worker-precomputed shard price x the shards from the
+// current level to max (worker/src/index.js's computeAttributeCosts, see lib/pricing.js's 'Attribute' case).
 async function evaluateAttributeCandidates(loadout, itemData, build, modeConfig, mob) {
   const results = [];
   for (const attribute of ALL_ATTRIBUTES) {
@@ -2640,6 +2662,7 @@ async function evaluateAttributeCandidates(loadout, itemData, build, modeConfig,
       label: `${attribute.name} ${maxLevel}`,
       value,
       perHit,
+      fromLevel: currentLevel,
       apply: [{ type: 'setAttributeLevel', id: attribute.id, level: maxLevel }],
     });
   }
@@ -2864,6 +2887,8 @@ export async function runOptimizer(loadout, itemData, build, mode, mob) {
           {
             ...r,
             percentIncrease: base > 0 ? ((r.value - base) / base) * 100 : r.value * 100,
+            // Against the same baseline as the %: Master Star and Fabled rows use their own.
+            flatIncrease: r.value - base,
           },
           baseHit,
         ),

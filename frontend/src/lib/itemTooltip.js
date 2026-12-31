@@ -69,6 +69,9 @@ export async function buildFullItemTooltipLines(
   petItemCtx,
   isMythologicalTarget,
   maxedCollectionsCount,
+  // The account's Essence-shop perks, which lib/damageSources.js reads too (Two-Headed Strike on
+  // Renowned and Spiked).
+  essencePerks = null,
 ) {
   if (!item || !modifiers) return [];
   const { potatoBookDoubled = false, blingArmorPercent = 0 } = petItemCtx || {};
@@ -89,6 +92,7 @@ export async function buildFullItemTooltipLines(
     potatoBookDoubled,
     maxedCollectionsCount,
     blingArmorPercent,
+    essencePerks,
   });
   const isMythological = isMythologicalTarget && MYTHOLOGICAL_STAT_DOUBLE_IDS.has(item.id);
 
@@ -118,7 +122,7 @@ export async function buildFullItemTooltipLines(
   const reforge = modifiers.reforge
     ? itemData.reforges?.[modifiers.reforge] || itemData.reforgeStones?.[modifiers.reforge]
     : null;
-  lore = applyReforgeToLore(lore, modifiers.reforge, reforge, displayTier, lore.indexOf(''), catacombsLevel);
+  lore = applyReforgeToLore(lore, modifiers.reforge, reforge, displayTier, lore.indexOf(''), catacombsLevel, essencePerks);
   lore = applyBooksToLore(lore, modifiers.books, modifiers.artOfWar, modifiers.artOfPeace, lore.indexOf(''), gearType, potatoBookDoubled);
   lore = applySpecialToLore(lore, item.id, modifiers.special);
 

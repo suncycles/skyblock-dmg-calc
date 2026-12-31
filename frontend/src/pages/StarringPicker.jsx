@@ -19,7 +19,7 @@ const panel =
 export default function StarringPicker() {
   const { slot } = useParams();
   const navigate = useNavigate();
-  const { loadout, playerStats, maxedCollectionsCount, setStarCount, setDungeonized, setDungeonizeOldCurve, setMasterStars } = useBuild();
+  const { loadout, playerStats, maxedCollectionsCount, essencePerks, setStarCount, setDungeonized, setDungeonizeOldCurve, setMasterStars } = useBuild();
   const { itemData } = useItemData();
   const item = loadout[slot] && loadout[slot].item;
   const modifiers = loadout[slot] && loadout[slot].modifiers;
@@ -36,7 +36,7 @@ export default function StarringPicker() {
       return;
     }
     let cancelled = false;
-    const basePetStats = computeBasePetStats(loadout, itemData);
+    const basePetStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(loadout[slot], basePetStats);
     const manticoreClawBonus = computeManticoreClawBonus(loadout[slot], basePetStats);
     buildFullItemTooltipLines(
@@ -52,13 +52,14 @@ export default function StarringPicker() {
       petItemStatContext(loadout.pet, itemData),
       false,
       maxedCollectionsCount,
+      essencePerks,
     ).then((lines) => {
       if (!cancelled) setTooltipLines(lines);
     });
     return () => {
       cancelled = true;
     };
-  }, [item, modifiers, itemData, loadout, slot, playerStats, maxedCollectionsCount]);
+  }, [item, modifiers, itemData, loadout, slot, playerStats, maxedCollectionsCount, essencePerks]);
 
   if (!item) {
     return (

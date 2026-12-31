@@ -2,15 +2,18 @@ import { useEffect, useMemo } from 'react';
 import { useBuild } from '../context/BuildContext';
 import { useTheme } from '../context/ThemeContext';
 import { getZoneStyle } from '../lib/background';
+import { useLowPerformance } from '../lib/lowPerformance';
 
 // Fixed zone-themed backdrop (see lib/background.js) shared by every page, not just Landing -
 // keyed off the same Target Mob selection so the whole app stays visually consistent no matter
 // which page you're on, and applies the matching GUI theme too. A static (blurred) image, not a
-// video: no autoplay/decode cost.
+// video: no autoplay/decode cost. Low performance mode keeps the Hub backdrop and theme whatever the
+// target is.
 export default function PageBackground() {
   const { targetMobs } = useBuild();
   const { setTheme } = useTheme();
-  const zoneStyle = useMemo(() => getZoneStyle(targetMobs), [targetMobs]);
+  const lowPerformance = useLowPerformance();
+  const zoneStyle = useMemo(() => getZoneStyle(lowPerformance ? [] : targetMobs), [targetMobs, lowPerformance]);
 
   useEffect(() => {
     setTheme(zoneStyle.theme);

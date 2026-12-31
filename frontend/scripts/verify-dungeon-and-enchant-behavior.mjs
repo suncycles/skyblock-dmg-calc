@@ -2758,6 +2758,42 @@ try {
     assert.ok(file('../public/robots.txt').includes(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`), 'robots.txt points at the sitemap');
   });
 
+  // 50ag. The optimizer ranks Crimson armor on the same fight the Damage page shows. Its steady DPS
+  // left out Crimson Swipe's doubled opening proc, about 8% short on a quick Slayer kill, and its
+  // sampled fight spread Swipes as fractions where the page lands them on whole hits.
+  await check("The optimizer counts Crimson Swipe's opening proc and agrees with the Damage page", async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const { resolveStartingHp } = await server.ssrLoadModule('/src/lib/mobHp.js');
+    const piece = (id, category, lore = []) => ({ item: { id, name: id, tier: 'LEGENDARY', category, lore }, modifiers: defaults.emptyModifiers() });
+    const set = (prefix) => Object.fromEntries(['helmet', 'chestplate', 'leggings', 'boots'].map((slot) => [slot, piece(`${prefix}_${slot.toUpperCase()}`, slot.toUpperCase())]));
+    const swordWith = (damage) => piece('TEST_SWORD', 'SWORD', [`§7Damage: §c+${damage}`, '§7Strength: §c+100']);
+    // Swipe divides by the summed additive %, so the build needs some: Combat Level's.
+    const playerStats = { combatLevel: 50 };
+    const build = { playerStats, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const sourcesFor = (loadout) => damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {}, playerStats });
+    const modeConfig = optimizer.getModeConfig('slayer');
+    const mob = { name: 'Sven Packmaster', types: ['Animal', 'Boss'] };
+    const hp = resolveStartingHp(mob.name, false, '');
+    // The Damage page walks the whole fight hit by hit (DamageSources.jsx's runSim).
+    const pageAverage = async (loadout) =>
+      finalDamage.simulateHitByHit(await sourcesFor(loadout), mob, loadout, hp, 100, false, false, finalDamage.MAX_SIMULATED_HITS).averageDps;
+    const score = async (loadout) => (await optimizer.computeModeScore(loadout, EMPTY_ITEM_DATA, build, modeConfig, mob)).value;
+
+    const quick = { ...set('FIERY_CRIMSON'), weapon: swordWith(100_000) };
+    const steady = finalDamage.computeDpsBreakdown(await sourcesFor(quick), mob, quick).total;
+    const page = await pageAverage(quick);
+    assert.ok(page > steady, 'the opening Swipe lifts a short fight above the steady number');
+    assert.ok(Math.abs((await score(quick)) - page) < 1e-6, 'a short fight scores what the Damage page shows');
+
+    const slow = { ...set('FIERY_CRIMSON'), weapon: swordWith(100) };
+    const slowScore = await score(slow);
+    assert.ok(Math.abs(slowScore / (await pageAverage(slow)) - 1) < 0.01, 'a long fight is sampled, within 1% of the page');
+
+    const plain = { ...set('TEST_ARMOR'), weapon: swordWith(100_000) };
+    assert.ok(Math.abs((await score(plain)) - (await pageAverage(plain))) < 1e-6, 'no Crimson, no change');
+  });
+
   // 50ae. The 2026-12-30 sidegrades land only where they were approved: Slayer and Dungeon/Archer.
   // Archer shares Slayer's armor builder and bow list, and Berserker shares Dungeon/Archer's lines.
   await check('New sidegrades reach Slayer and Dungeon/Archer only', async () => {
@@ -2912,6 +2948,140 @@ try {
       globalThis.fetch = realFetch;
       process.off('unhandledRejection', onUnhandled);
     }
+  });
+
+  // 55. A share link carries each item's gemstone socket types (the Optimizer suggested Onyx for a
+  // Sapphire-only socket after one), an Accessory slot with Magical Power but no Power Stone (it was
+  // dropped whole), and only reforges the catalog knows: the name prints in the link's preview.
+  await check('Share links keep gem sockets and a stoneless Accessory slot, and drop unknown reforges', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const sword = { id: 'TEST_SWORD', name: 'Test Sword', material: 'STONE', category: 'SWORD', tier: 'LEGENDARY', lore: [], gemstone_slots: [{ slot_type: 'JASPER' }] };
+    const itemData = { ...EMPTY_ITEM_DATA, weapons: [sword], reforges: { Fabled: {} } };
+    const roundTrip = async (loadout) => (await loadoutCode.decodeLoadoutCode(await loadoutCode.encodeLoadout({ loadout }), itemData)).loadout;
+    const decoded = await roundTrip({
+      weapon: { item: sword, modifiers: { ...defaults.emptyModifiers(), reforge: 'Fabled' } },
+      accessory: { item: null, modifiers: { ...defaults.emptyAccessoryModifiers(), magicalPower: 1500 } },
+    });
+    assert.deepEqual(decoded.weapon.item.gemstone_slots, sword.gemstone_slots);
+    assert.equal(decoded.weapon.modifiers.reforge, 'Fabled');
+    assert.equal(decoded.accessory?.item, null);
+    assert.equal(decoded.accessory?.modifiers.magicalPower, 1500);
+    const spoofed = await roundTrip({ weapon: { item: sword, modifiers: { ...defaults.emptyModifiers(), reforge: 'Account flagged, verify at x' } } });
+    assert.equal(spoofed.weapon.modifiers.reforge, null, 'a reforge the catalog lacks is dropped');
+  });
+
+  // 56. Bracelets are equipment: no Potato Books and no Art of War. They were read as weapons, so 15
+  // books and Art of War added 35 Strength and 30 Damage to a Molten Bracelet.
+  await check('Bracelets take no Potato Books or Art of War', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const { getGearType } = await server.ssrLoadModule('/src/lib/gearType.js');
+    assert.equal(getGearType('BRACELET'), 'equipment');
+    const bracelet = { id: 'MOLTEN_BRACELET', name: 'Molten Bracelet', category: 'BRACELET', tier: 'EPIC', lore: ['§7Strength: §c+20'] };
+    const totals = await itemStatTotals.computeItemStatTotals(bracelet, { ...defaults.emptyModifiers(), books: 15, artOfWar: true }, EMPTY_ITEM_DATA, {});
+    assert.equal(totals.strength.nonDungeonStarred, 20);
+    assert.ok(!totals.damage?.nonDungeonStarred, 'no Damage either');
+  });
+
+  // 57. Every "Grants" sentence counts (Reflection has two), with negatives and "and" pairs (Small
+  // Brain), while a grant with a condition on it still counts for nothing.
+  await check('Enchant stat grants: every sentence, negatives and pairs, never a conditional one', async () => {
+    const { parseEnchantStatBonus } = await server.ssrLoadModule('/src/lib/enchantStats.js');
+    assert.deepEqual(parseEnchantStatBonus(['§7Grants §b+10✎ Intelligence§7.', '§7Grants §f+5❂ True Defense§7.', '§7When damaged by an arrow, deal 30x your Intelligence.']), { intelligence: 10, true_defense: 5 });
+    assert.deepEqual(parseEnchantStatBonus(['§7Grants §c-15✎ Intelligence §7and §a+3❂ True Defense§7.']), { intelligence: -15, true_defense: 3 });
+    assert.equal(parseEnchantStatBonus(['§7Grants §a+1❤ Health §7and §a+0.5❂ True Defense §7per digit in your Accessory Power.']), null);
+    assert.equal(parseEnchantStatBonus(['§7Grants §c+15❣ Health Regen §7while out of combat.']), null);
+    assert.deepEqual(parseEnchantStatBonus(['§7Grants §a+30❈ Defense§7.']), { defense: 30 });
+    assert.deepEqual(parseEnchantStatBonus(['§7Gain §a3% §7extra Combat XP. Grants §9+3.7☣ Crit Chance§7.']), { crit_chance: 3.7 }, 'Toxophilite');
+  });
+
+  // 58. Optimizer rows are priced and applied as they are scored: an attribute from the level held,
+  // a swap with the max stars it is ranked at, gems only where the new item's sockets take them,
+  // each weapon once for a two-type mob, and the Flat gain against the row's own baseline.
+  await check('Optimizer rows are priced and applied the way they are scored', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const costs = {
+      itemPrices: { TORMENTOR: 1000 },
+      starCosts: { TORMENTOR_5: 200, TORMENTOR_10: 500 },
+      attributeCosts: { ruler_animal: 600 },
+      attributeCostsByLevel: { ruler_animal: [10, 30, 60, 100, 150, 210, 280, 360, 480, 600] },
+    };
+    const attribute = (fromLevel) => ({ category: 'Attribute', fromLevel, apply: [{ type: 'setAttributeLevel', id: 'ruler_animal', level: 10 }] });
+    assert.equal(pricing.lookupCandidateCost(attribute(9), { costs }), 120, '9 to 10 costs the last level only');
+    assert.equal(pricing.lookupCandidateCost(attribute(0), { costs }), 600);
+    const swap = (fromStars) => ({ category: 'Weapon', fromStars, apply: [{ type: 'selectItem', slot: 'weapon', item: { id: 'TORMENTOR' } }, { type: 'setStarCount', slot: 'weapon', count: 10 }] });
+    assert.equal(pricing.lookupCandidateCost(swap(0), { costs }), 1500, 'a swap ranked at 10 stars pays for them');
+    assert.equal(pricing.lookupCandidateCost(swap(5), { costs }), 1300, 'stars already held come off');
+
+    const weapon = (id, slotType) => ({ id, name: id, material: 'STONE', category: 'SWORD', tier: 'LEGENDARY', lore: ['§7Damage: §c+100', '§7Strength: §c+100'], gemstone_slots: [{ slot_type: slotType }] });
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const worn = { weapon: { item: weapon('CLEAVER', 'JASPER'), modifiers: { ...defaults.emptyModifiers(), gemstones: [{ gem: 'JASPER', tier: 'perfect' }] } } };
+    const rowsFor = async (tormentorSocket, types) => {
+      const catalog = { ...EMPTY_ITEM_DATA, weapons: [weapon('CLEAVER', 'JASPER'), weapon('TORMENTOR', tormentorSocket)] };
+      return (await optimizer.runOptimizer(worn, catalog, build, 'slayer', { name: 'Test Dummy', types })).slots.weapon.filter((r) => r.itemId === 'TORMENTOR');
+    };
+    const refused = await rowsFor('RUBY', ['Animal']);
+    assert.equal(refused.length, 1);
+    assert.ok(!refused[0].apply.some((step) => step.type === 'setGemstone'), 'a Ruby-only socket gets no Jasper');
+    const kept = await rowsFor('JASPER', ['Animal']);
+    assert.ok(kept[0].apply.some((step) => step.type === 'setGemstone' && step.gem === 'JASPER'), 'a Jasper socket keeps it');
+    assert.equal((await rowsFor('JASPER', ['Undead', 'Animal'])).length, 1, 'the zombie and wolf chains share Tormentor, listed once');
+  });
+
+  // 59. Infused Dragon's Crit Damage reaches the player's own Ender Dragon, not only Chimera's copy.
+  await check("Infused Dragon adds to the Ender Dragon's Crit Damage", async () => {
+    const damageSourcesModule = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const pet = { item: { id: 'ENDER_DRAGON_EPIC', petId: 'ENDER_DRAGON', name: 'Ender Dragon', tier: 'EPIC' }, modifiers: { level: 100 } };
+    const critDamage = async (perks) =>
+      (await damageSourcesModule.collectDamageSources({ pet }, EMPTY_ITEM_DATA, { attributes: {}, playerStats: {}, essencePerks: perks })).baseStats.crit_damage || 0;
+    assert.equal((await critDamage({ edrag_cd: 5 })) - (await critDamage({})), 10);
+  });
+
+  // 60. Berserker's First Hit multiplier is the opening hit's alone: a Venomous tick never gets it.
+  await check("Venomous ticks leave out Berserker's First Hit multiplier", () => {
+    const sources = {
+      venomousProc: { percent: 10 },
+      additiveNonConditional: [],
+      additiveConditional: [],
+      abilityMultiplicative: [{ id: 'first-hit', value: 2, firstHitOnly: true }, { id: 'other', value: 1.5 }],
+    };
+    const proc = finalDamage.computeVenomousProcDamage(sources, { name: 'Zombie', types: ['Undead'] }, 1000);
+    assert.equal(proc.multiplicativeMultiplier, 1.5);
+  });
+
+  // 61. Importing an account clears the armor and equipment slots it has empty, and the pet when it
+  // has none, so a previously imported account's gear can't linger in them.
+  await check('An import clears the slots the account has empty', async () => {
+    const { loadout } = await hypixelImport.mapHypixelImportToLoadout({ armor: {}, equipment: {}, pets: [], weapons: [] }, EMPTY_ITEM_DATA, {});
+    for (const slot of ['helmet', 'chestplate', 'leggings', 'boots', 'necklace', 'cloak', 'belt', 'gloves', 'pet']) {
+      assert.equal(loadout[slot], null, `${slot} is cleared`);
+    }
+    assert.ok(!('weapon' in loadout), 'the weapon is a pick, so no weapon leaves it as it was');
+    const unticked = await hypixelImport.mapHypixelImportToLoadout({ armor: {}, equipment: {}, pets: [], weapons: [] }, EMPTY_ITEM_DATA, { excludedSlots: new Set(['gloves']) });
+    assert.ok(!('gloves' in unticked.loadout), 'an unticked slot is left alone');
+  });
+
+  // 62. Star caps follow Hypixel's own star costs (upgrade_costs, user-confirmed 2026-12-30): 48
+  // items with costs were unstarrable, so an imported star became a Master Star, and Reaper and
+  // Unstable Dragon were capped at 10 where Hypixel lists 5. Elite counts against every Boss.
+  await check("Star caps match Hypixel's star costs, and Elite reaches every Boss", async () => {
+    const fs = await import('node:fs');
+    const mismatched = [];
+    for (const file of ['weapons', 'armor', 'equipment']) {
+      const raw = JSON.parse(fs.readFileSync(new URL(`../../worker/src/data/${file}.json`, import.meta.url), 'utf8'));
+      for (const item of Array.isArray(raw) ? raw : Object.values(raw)[0]) {
+        if (!item.upgrade_costs?.length) continue;
+        const cap = starring.getMaxStarsForItem(item);
+        if (cap !== item.upgrade_costs.length) mismatched.push(`${item.id} ${cap}/${item.upgrade_costs.length}`);
+      }
+    }
+    assert.deepEqual(mismatched, []);
+    const damageSourcesModule = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const sources = await damageSourcesModule.collectDamageSources({}, EMPTY_ITEM_DATA, { attributes: { elite: 10 }, playerStats: {} });
+    const elite = sources.additiveConditional.find((e) => e.id === 'attr-elite');
+    for (const mob of [{ name: 'Atoned Horror', types: ['Undead', 'Boss'] }, { name: 'Necron', types: ['Undead', 'Boss'] }]) {
+      assert.ok(finalDamage.conditionMatchesMob(elite.condition, mob), `${mob.name} counts`);
+    }
+    assert.ok(!finalDamage.conditionMatchesMob(elite.condition, { name: 'Zombie', types: ['Undead'] }), 'a plain mob does not');
   });
 } finally {
   await server.close();

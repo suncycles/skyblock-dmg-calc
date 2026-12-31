@@ -387,6 +387,7 @@ async function evaluateAccessoryCandidatesUncached(loadout, itemData, build, mod
         tuning: candidateTuning,
         value,
         percentIncrease,
+        flatIncrease: value - baselineValue,
         perHitIncrease: perHit - baselinePerHit,
         apply: [
           { type: 'setAccessoryMagicalPower', mp: currentMp + candidate.mpGain },

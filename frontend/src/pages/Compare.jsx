@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useBuild } from '../context/BuildContext';
 import { useItemData } from '../context/ItemDataContext';
 import { collectDamageSources, FABLED_REFORGE_ID } from '../lib/damageSources';
-import { computeFinalDamage, computeDpsBreakdown, DPS_HITS_PER_SECOND } from '../lib/finalDamage';
+import { computeFinalDamage, computeDpsBreakdown, simulateHitByHit, DPS_HITS_PER_SECOND, MAX_SIMULATED_HITS } from '../lib/finalDamage';
+import { resolveStartingHp, defaultTierSelection } from '../lib/mobHp';
 import { FABLED_CRIT_BONUS_MAX_PERCENT } from '../lib/reforges';
 import { MOB_TYPES } from '../lib/mobTypes';
 import { anyMiningIslandTarget } from '../lib/miningIslands';
@@ -171,7 +172,8 @@ function useLoadoutResults(selections, itemData, currentState, savedLoadouts, is
           godPotionActive: state.godPotionActive,
           attributes: state.attributes,
           miscStats: state.miscStats,
-          mobHpPercent: state.mobHpPercent,
+          // Pinned at full HP like every other page: old saves can carry another value.
+          mobHpPercent: 100,
           infernalCrimsonStacks: state.infernalCrimsonStacks,
           useDungeonizedStats: state.useDungeonizedStats,
           swarmMobs: state.swarmMobs,
@@ -207,7 +209,7 @@ function useLoadoutResults(selections, itemData, currentState, savedLoadouts, is
 // `result` and `state` land in state together (see useLoadoutResults above), so there's a render
 // or two - right after switching a slot's selection - where the map still holds no entry yet for
 // the new key. Treat that exactly like "still loading" rather than reading off a null `state`.
-function computeSideMobResult(side, mobName) {
+function computeSideMobResult(side, mobName, mobHpSelections) {
   if (side.missing) return { status: 'missing' };
   if (!side.result || !side.state) return { status: 'loading' };
   const types = MOB_TYPES[mobName] || null;
@@ -234,6 +236,17 @@ function computeSideMobResult(side, mobName) {
   // DPS Mode (see finalDamage.js's computeDpsBreakdown) - computed unconditionally alongside
   // Final Damage since it's cheap and the toggle only decides which one renders.
   const dps = computeDpsBreakdown(side.result, mob, side.state.loadout, side.state.useDungeonizedStats, side.state.useMasterMode);
+  // Total DPS is the fight average whenever the mob's HP is known, the same number the Damage page's
+  // Melee view shows: a snapshot prices Venomous at one stack and skips Execute's ramp.
+  const { useDungeonizedStats, useMasterMode, loadout } = side.state;
+  const startingHp = resolveStartingHp(mobName, useMasterMode, mobHpSelections[mobName] || defaultTierSelection(mobName) || '');
+  if (startingHp) {
+    const runSim = (maxSamples) =>
+      simulateHitByHit(side.result, mob, loadout, startingHp, 100, useDungeonizedStats, useMasterMode, MAX_SIMULATED_HITS, maxSamples);
+    let sim = runSim(null);
+    if (sim.hits.length >= MAX_SIMULATED_HITS) sim = runSim(MAX_SIMULATED_HITS);
+    if (sim.hasRealHp) dps.total = sim.averageDps;
+  }
 
   return { status: 'ok', finalDamage, finalDamageWithFabledMax, dps };
 }
@@ -486,7 +499,7 @@ export default function Compare() {
         ) : (
           targetMobs.map((name) => {
             const types = MOB_TYPES[name] || null;
-            const results = sides.map((side) => computeSideMobResult(side, name));
+            const results = sides.map((side) => computeSideMobResult(side, name, build.mobHpSelections));
             const baseline = results[0];
             return (
               <div key={name} className={`${panel} p-4 flex flex-col gap-2`}>

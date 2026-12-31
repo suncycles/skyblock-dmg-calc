@@ -35,6 +35,7 @@ const ROUTES = [
   [/^\/credits$/, 'Credits'],
   [/^\/privacy$/, 'Privacy'],
   [/^\/contact$/, 'Contact'],
+  [/^\/patches$/, 'Patches'],
   [/^\/guides$/, 'Guides'],
   [/^\/tutorial$/, 'Tutorial'],
   [/^\/examples$/, 'Examples'],

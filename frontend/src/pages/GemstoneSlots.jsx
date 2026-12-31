@@ -26,7 +26,7 @@ const CENTER_COL = 5;
 export default function GemstoneSlots() {
   const { slot } = useParams();
   const navigate = useNavigate();
-  const { loadout, playerStats, maxedCollectionsCount } = useBuild();
+  const { loadout, playerStats, maxedCollectionsCount, essencePerks } = useBuild();
   const { itemData } = useItemData();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const item = loadout[slot] && loadout[slot].item;
@@ -40,7 +40,7 @@ export default function GemstoneSlots() {
     if (!item) return;
     const anchor = e.currentTarget;
     const token = ++hoverTokenRef.current;
-    const basePetStats = computeBasePetStats(loadout, itemData);
+    const basePetStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(loadout[slot], basePetStats);
     const manticoreClawBonus = computeManticoreClawBonus(loadout[slot], basePetStats);
     const lines = await buildFullItemTooltipLines(
@@ -56,6 +56,7 @@ export default function GemstoneSlots() {
       petItemStatContext(loadout.pet, itemData),
       false,
       maxedCollectionsCount,
+      essencePerks,
     );
     if (hoverTokenRef.current === token) showTooltip(lines, anchor);
   }

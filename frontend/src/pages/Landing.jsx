@@ -116,6 +116,7 @@ export default function Landing() {
     playerStats,
     targetMobs,
     maxedCollectionsCount,
+    essencePerks,
     clearTargetMobs,
     godPotionActive,
     godPotionMixin,
@@ -306,7 +307,7 @@ export default function Landing() {
     }
     const anchor = e.currentTarget;
     const token = ++hoverTokenRef.current;
-    const petStats = computeBasePetStats(loadout, itemData);
+    const petStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(equipped, petStats);
     const manticoreClawBonus = computeManticoreClawBonus(equipped, petStats);
     const lines = await buildFullItemTooltipLines(
@@ -322,6 +323,7 @@ export default function Landing() {
       petItemStatContext(loadout.pet, itemData),
       isMythologicalTarget,
       maxedCollectionsCount,
+      essencePerks,
     );
     if (hoverTokenRef.current === token) showTooltip(lines, anchor);
   }
@@ -331,7 +333,7 @@ export default function Landing() {
   async function handleImportedWeaponHover(entry, e) {
     const anchor = e.currentTarget;
     const token = ++hoverTokenRef.current;
-    const petStats = computeBasePetStats(loadout, itemData);
+    const petStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(entry, petStats);
     const manticoreClawBonus = computeManticoreClawBonus(entry, petStats);
     const lines = await buildFullItemTooltipLines(
@@ -347,6 +349,7 @@ export default function Landing() {
       petItemStatContext(loadout.pet, itemData),
       isMythologicalTarget,
       maxedCollectionsCount,
+      essencePerks,
     );
     if (hoverTokenRef.current === token) showTooltip(lines, anchor);
   }
@@ -386,7 +389,7 @@ export default function Landing() {
     }
     const anchor = e.currentTarget;
     const token = ++hoverTokenRef.current;
-    const petStats = computeBasePetStats(loadout, itemData);
+    const petStats = computeBasePetStats(loadout, itemData, essencePerks);
     const chimeraBonus = computeItemChimeraBonus(loadout.weapon, petStats);
     const manticoreClawBonus = computeManticoreClawBonus(loadout.weapon, petStats);
     const lines = await buildFullItemTooltipLines(
@@ -402,6 +405,7 @@ export default function Landing() {
       petItemStatContext(loadout.pet, itemData),
       isMythologicalTarget,
       maxedCollectionsCount,
+      essencePerks,
     );
     if (hoverTokenRef.current === token) showTooltip(lines, anchor);
   }

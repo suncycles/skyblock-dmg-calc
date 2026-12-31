@@ -51,6 +51,7 @@ const ImportShortcut = lazy(() => import('./pages/ImportShortcut'));
 const Credits = lazy(() => import('./pages/Credits'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const Contact = lazy(() => import('./pages/Contact'));
+const Patches = lazy(() => import('./pages/Patches'));
 const Resources = lazy(() => import('./pages/Resources'));
 const Tutorial = lazy(() => import('./pages/Tutorial'));
 const Examples = lazy(() => import('./pages/Examples'));
@@ -120,6 +121,7 @@ export default function App() {
                     <Route path="/credits" element={<Credits />} />
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="/contact" element={<Contact />} />
+                    <Route path="/patches" element={<Patches />} />
                     <Route path="/guides" element={<ComingSoon title="Guides" />} />
                     <Route path="/tutorial" element={<Tutorial />} />
                     <Route path="/examples" element={<Examples />} />

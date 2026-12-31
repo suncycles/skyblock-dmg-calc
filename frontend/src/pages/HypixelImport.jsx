@@ -171,6 +171,7 @@ export default function HypixelImport() {
   const location = useLocation();
   const {
     importHypixelLoadout,
+    checkpointFullBuild,
     importHypixelAttributes,
     importHypixelBlessingInputs,
     importHypixelEssencePerks,
@@ -309,10 +310,13 @@ export default function HypixelImport() {
       hasJellyfishPet,
       dungeonClass,
     } = await mapHypixelImportToLoadout(source, itemData, selection);
-    if (Object.keys(loadout).length === 0) {
+    // Null entries only clear empty slots, so they don't count as something to import.
+    if (Object.values(loadout).every((entry) => entry == null)) {
       setError("Nothing selected to import.");
       return;
     }
+    // One Undo step takes back the gear, levels, attributes and class this import replaces.
+    checkpointFullBuild();
     importHypixelLoadout(loadout);
     if (Object.keys(attributes).length > 0) importHypixelAttributes(attributes);
     importHypixelBlessingInputs(blessingInputs);

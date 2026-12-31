@@ -539,11 +539,32 @@ export function BuildProvider({ children }) {
     setLoadoutRaw(next);
   }, []);
 
+  // A share link or a Hypixel import replaces levels, attributes and toggles as well as gear, so its
+  // history entry is a whole-build snapshot ({ fullBuild }) that loadFullState restores. The gear
+  // change that follows in the same tick belongs to that entry rather than getting its own.
+  // `buildSnapshotRef` is filled in further down, once every field it reads is declared.
+  const buildSnapshotRef = useRef(null);
+  const currentFullBuild = () => ({ ...buildSnapshotRef.current, loadout: loadoutRef.current });
+  const checkpointFullBuild = useCallback(() => {
+    undoStackRef.current.push({ fullBuild: currentFullBuild() });
+    if (undoStackRef.current.length > MAX_LOADOUT_HISTORY) undoStackRef.current.shift();
+    redoStackRef.current = [];
+    undoOpenRef.current = true;
+    queueMicrotask(() => {
+      undoOpenRef.current = false;
+    });
+  }, []);
+
   // Undo/redo bypass the tracked `setLoadout` above (that would just push the current state back
   // onto its own undo stack) and move snapshots directly between the two stacks instead.
   const undo = useCallback(() => {
     if (undoStackRef.current.length === 0) return;
     const previous = undoStackRef.current.pop();
+    if (previous.fullBuild) {
+      redoStackRef.current.push({ fullBuild: currentFullBuild() });
+      loadFullState(previous.fullBuild, { fromHistory: true });
+      return;
+    }
     redoStackRef.current.push(loadoutRef.current);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(previous));
     loadoutRef.current = previous;
@@ -553,6 +574,11 @@ export function BuildProvider({ children }) {
   const redo = useCallback(() => {
     if (redoStackRef.current.length === 0) return;
     const next = redoStackRef.current.pop();
+    if (next.fullBuild) {
+      undoStackRef.current.push({ fullBuild: currentFullBuild() });
+      loadFullState(next.fullBuild, { fromHistory: true });
+      return;
+    }
     undoStackRef.current.push(loadoutRef.current);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     loadoutRef.current = next;
@@ -1110,12 +1136,14 @@ export function BuildProvider({ children }) {
   );
 
   // Merges a Hypixel-import gear patch (see lib/hypixelImport.js) into the current loadout -
-  // only the slots present in `patch` are touched (already-full {item, modifiers} entries, not
+  // only the slots present in `patch` are touched, a null one cleared (already-full {item, modifiers} entries, not
   // reset to defaults like selectItem does), everything else about the build (attributes, player
   // levels, target mobs, misc toggles, the Accessory slot) is left exactly as it was.
   const importHypixelLoadout = useCallback((patch) => {
     setLoadout((prev) => {
       const next = { ...prev, ...patch };
+      // A null entry is a slot the account has empty: cleared the way removing an item clears it.
+      for (const [slot, entry] of Object.entries(patch)) if (entry == null) delete next[slot];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
@@ -1625,9 +1653,15 @@ export function BuildProvider({ children }) {
 
   // Overwrites the entire build state at once (loadout, attributes, player levels, God Potion, misc stats, mob HP%) - powers Import and the /loadout/:code share-link route.
   // Target mob(s) are intentionally left untouched: loadouts describe the player, not the encounter, so swapping loadouts keeps whatever mob(s) are currently targeted.
-  const loadFullState = useCallback((state) => {
+  const loadFullState = useCallback((state, { fromHistory = false } = {}) => {
     const nextLoadout = state.loadout || {};
-    setLoadout(nextLoadout);
+    if (fromHistory) {
+      loadoutRef.current = nextLoadout;
+      setLoadoutRaw(nextLoadout);
+    } else {
+      checkpointFullBuild();
+      setLoadout(nextLoadout);
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextLoadout));
 
     const nextPlayerStats = {
@@ -1761,6 +1795,26 @@ export function BuildProvider({ children }) {
       localStorage.setItem(MAXED_COLLECTIONS_COUNT_KEY, String(nextMaxedCollectionsCount));
     }
   }, []);
+
+  // Everything loadFullState restores besides the loadout, as of this render (see checkpointFullBuild).
+  buildSnapshotRef.current = {
+    playerStats,
+    godPotionActive,
+    godPotionMixin,
+    editAllArmor,
+    editAllEquipment,
+    useDungeonizedStats,
+    useMasterMode,
+    dungeonClass,
+    dungeonClassLevels,
+    attributes,
+    miscStats,
+    infernalCrimsonStacks,
+    swarmMobs,
+    comboKills,
+    legionPlayers,
+    blazeCrimsonIsle,
+  };
 
   return (
     <BuildContext.Provider
@@ -1896,6 +1950,7 @@ export function BuildProvider({ children }) {
         setOwnedAccessory,
         removeOwnedAccessory,
         loadFullState,
+        checkpointFullBuild,
         undo,
         redo,
         canUndo,

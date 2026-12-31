@@ -293,8 +293,8 @@ export function computeFinalDamage(sources, mob, useDungeonizedStats = false, us
 // over the melee list, most of which doesn't apply here.
 // `table.base` also picks up the weapon's GENERAL Catacombs Stats Boost
 // (sources.abilityBaseDamageBoost) as a (1 + percent/100) multiplier, distinct from the "Ability
-// Damage" stat's own curve-less formula - see CLAUDE.md. Applied only while useDungeonizedStats is
-// on and the weapon itself is dungeonized; 0, a 1x no-op, otherwise.
+// Damage" stat's own curve-less formula - see CLAUDE.md. Applied whenever useDungeonizedStats is
+// on, Dungeonized weapon or not (user-confirmed 2026-08-14); 0, a 1x no-op, otherwise.
 // No Crit Damage step: abilities don't crit. BonusModifiers stays 0.
 // Returns null when the equipped weapon has no table entry.
 export function computeAbilityDamage(sources, mob, loadout, useDungeonizedStats = false, useMasterMode = false) {
@@ -496,6 +496,8 @@ export function computeVenomousProcDamage(sources, mob, meleeFinalDamage, useMas
   let multiplicativeMultiplier = 1;
   for (const e of abilityMultiplicative) {
     if (e.id === VENOMOUS_EXCLUDED_MULTIPLICATIVE_ID) continue;
+    // A poison tick is never the fight's opening hit (Berserker's First Hit).
+    if (e.firstHitOnly) continue;
     if (!e.condition || conditionMatchesMob(e.condition, mob)) multiplicativeMultiplier *= e.value;
   }
 

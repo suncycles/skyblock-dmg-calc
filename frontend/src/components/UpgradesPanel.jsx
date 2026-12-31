@@ -181,7 +181,12 @@ function Chip({ active, onClick, title, children }) {
 // to one hit's Final Damage, which ignores attack speed and procs entirely. `hitsSaved` is that
 // same hit turned into fewer hits to kill the target.
 function UpgradeRow({ result, onSwapIn, onSkip, baselineValue, showPercent, showFlat, showPerHit, hitsSaved, unit }) {
-  const flatIncrease = typeof result.value === 'number' && typeof baselineValue === 'number' ? result.value - baselineValue : null;
+  const flatIncrease =
+    typeof result.flatIncrease === 'number'
+      ? result.flatIncrease
+      : typeof result.value === 'number' && typeof baselineValue === 'number'
+        ? result.value - baselineValue
+        : null;
   const cornerBadge = result.itemId && getItemCornerBadge(result.itemId, result.slot, { special: result.special });
   const isEnchant = result.category === 'Enchant' || result.category === 'Ultimate Enchant';
   const coinsPerPercent = formatCoinsPerPercent(result.cost, result.percentIncrease);
@@ -291,11 +296,14 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
   const [state, setState] = useState(EMPTY_STATE);
   const tokenRef = useRef(0);
   useEffect(() => {
+    // Bumping the token drops a run still in flight, so it can't bring back the old mob's rows.
     if (!mode) {
+      tokenRef.current++;
       setState({ ...EMPTY_STATE, status: 'no-mode' });
       return;
     }
     if (itemDataLoading || !mobName || !mobTypes) {
+      tokenRef.current++;
       setState({ ...EMPTY_STATE, status: 'no-target' });
       return;
     }
@@ -316,6 +324,7 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
   const mpTokenRef = useRef(0);
   useEffect(() => {
     if (!mode || itemDataLoading || !mobName || !mobTypes) {
+      mpTokenRef.current++;
       setMpResult(null);
       return;
     }
@@ -324,6 +333,7 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
       ? itemData.accessoryFamilies && buildAccessoryCandidates(ownedAccessories, itemData.accessoryFamilies)
       : buildGenericMpCandidates();
     if (!candidates) {
+      mpTokenRef.current++;
       setMpResult(null);
       return;
     }
@@ -334,8 +344,9 @@ export default function UpgradesPanel({ variant = 'column', onMinimize }) {
       });
     }, RUN_DEBOUNCE_MS);
     return () => clearTimeout(handle);
+    // Same build fields as the main run above, so both sets of rows are always measured on one build.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build.loadout, build.attributes, itemData, itemDataLoading, mode, mobName, mobTypes]);
+  }, [...optimizerBuildDeps, itemData, itemDataLoading, mode, mobName, mobTypes]);
 
   const [sortBy, setSortBy] = useState('ratio');
   const [showPercent, setShowPercent] = useState(true);

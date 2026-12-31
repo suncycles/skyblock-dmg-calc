@@ -196,7 +196,7 @@ async function route(request, env, ctx) {
   const url = new URL(request.url);
   const { pathname } = url;
   const method = request.method;
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = clientIp(request, env);
 
   if (method === "OPTIONS") return new Response(null, { status: 204 });
 
@@ -229,13 +229,26 @@ async function route(request, env, ctx) {
   return jsonResponse({ error: "Not found" }, 404);
 }
 
-function isAdmin(request, env) {
-  if (!env.REFRESH_TOKEN) return false;
+// Constant-time compare, which needs equal lengths. An unset secret never matches.
+function secretMatches(givenValue, expectedValue) {
+  if (!expectedValue) return false;
   const encoder = new TextEncoder();
-  const given = encoder.encode(request.headers.get("Authorization") || "");
-  const expected = encoder.encode(`Bearer ${env.REFRESH_TOKEN}`);
-  // Constant-time compare, which needs equal lengths.
+  const given = encoder.encode(givenValue || "");
+  const expected = encoder.encode(expectedValue);
   return given.byteLength === expected.byteLength && crypto.subtle.timingSafeEqual(given, expected);
+}
+
+function isAdmin(request, env) {
+  return secretMatches(request.headers.get("Authorization"), env.REFRESH_TOKEN && `Bearer ${env.REFRESH_TOKEN}`);
+}
+
+// The import preview (frontend/functions/import) calls from inside Cloudflare, where
+// CF-Connecting-IP is one address shared by every caller, so every preview would share one rate
+// limit. It forwards the visitor's own address, trusted only alongside the PREVIEW_KEY secret.
+function clientIp(request, env) {
+  const forwarded = request.headers.get("X-SkyDmg-Client-IP");
+  if (forwarded && secretMatches(request.headers.get("X-SkyDmg-Preview-Key"), env.PREVIEW_KEY)) return forwarded;
+  return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
 // 30 minutes: long enough to skip re-downloading the ~728KB payload within a session, short enough
@@ -285,8 +298,9 @@ async function respondWithCatalog(env, catalog, force = false) {
   return jsonResponse(withExtras(catalog, costs, enchantLevelData), 200, force ? {} : ITEMS_RESPONSE_CACHE_HEADERS);
 }
 
-// Mints an id and retries if it is taken. 8 characters from a 62-character alphabet makes a
-// collision effectively impossible, but the check keeps a stored blob from being overwritten.
+// Mints a fresh id. 8 characters from a 62-character alphabet (2e14 ids) makes a collision
+// negligible, so there is no "is it taken" read first: KV caches that read's miss for about a
+// minute, and the new link would 404 in this region until it expired.
 async function handleCreateLoadoutLink(request, env) {
   let body;
   try {
@@ -299,14 +313,9 @@ async function handleCreateLoadoutLink(request, env) {
   if (code.length > MAX_LOADOUT_CODE_LENGTH) return jsonResponse({ error: "Loadout too large" }, 413);
   if (!LOADOUT_CODE_RE.test(code)) return jsonResponse({ error: "Invalid code" }, 400);
 
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const id = randomLoadoutId();
-    const existing = await env.CACHE.get(LOADOUT_KEY_PREFIX + id);
-    if (existing) continue;
-    await env.CACHE.put(LOADOUT_KEY_PREFIX + id, code);
-    return jsonResponse({ id });
-  }
-  return jsonResponse({ error: "Could not allocate a short id, try again" }, 500);
+  const id = randomLoadoutId();
+  await env.CACHE.put(LOADOUT_KEY_PREFIX + id, code);
+  return jsonResponse({ id });
 }
 
 function randomLoadoutId() {

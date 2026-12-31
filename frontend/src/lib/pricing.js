@@ -138,7 +138,14 @@ export function lookupCandidateCost(result, itemData) {
       // recipe. Falls through to the market price when the prestige chain doesn't cover the swap.
       const prestige = prestigeUpgradeCost(result.replaces?.itemId, step.item.id, prestigeCosts);
       if (prestige != null) return prestige;
-      return priceOf(itemPrices, step.item.id);
+      const price = priceOf(itemPrices, step.item.id);
+      // A swap is ranked and applied at max stars, so they are part of its cost. starCosts runs from
+      // 0 stars. shortcut: an item with no star price is priced without its stars; fix in the worker.
+      const stars = findStep(result.apply, 'setStarCount');
+      if (price == null || !stars) return price;
+      const starPrice = priceOf(starCosts, `${step.item.id}_${stars.count}`);
+      const held = result.fromStars ? priceOf(starCosts, `${step.item.id}_${result.fromStars}`) || 0 : 0;
+      return starPrice == null ? price : price + Math.max(0, starPrice - held);
     }
     case 'Pet': {
       // Topping up a Golden Dragon's bank costs exactly the coins put in.
@@ -303,8 +310,16 @@ export function lookupCandidateCost(result, itemData) {
       return Math.max(0, to - from);
     }
     case 'Attribute': {
+      // attributeCostsByLevel[id][n - 1] is the shard cost from 0 to level n, so the levels already
+      // held come off it, as with Essence perks. attributeCosts (0 to max) is the fallback.
       const step = findStep(result.apply, 'setAttributeLevel');
-      return step ? priceOf(attributeCosts, step.id) : null;
+      if (!step) return null;
+      const ladder = costs.attributeCostsByLevel?.[step.id];
+      if (!Array.isArray(ladder)) return priceOf(attributeCosts, step.id);
+      const to = ladder[step.level - 1];
+      if (to == null) return null;
+      const from = result.fromLevel > 0 ? (ladder[result.fromLevel - 1] ?? 0) : 0;
+      return Math.max(0, to - from);
     }
     default:
       return null;

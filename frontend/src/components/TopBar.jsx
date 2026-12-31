@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { getPageLabel } from '../lib/pageTitles';
 import { ENTRY_DISMISSED_KEY, SHOW_ENTRY_EVENT } from '../lib/entryScreen';
 import { useBuild } from '../context/BuildContext';
-import { applyLowPerformance } from '../lib/lowPerformance';
+import { applyLowPerformance, useLowPerformance } from '../lib/lowPerformance';
 
 // Build tools (Compare/Optimize/Import) first, then the reference pages.
 const MENU_SECTIONS = [
@@ -27,6 +27,7 @@ const MENU_SECTIONS = [
   {
     title: 'About',
     links: [
+      { to: '/patches', label: 'Patches', icon: '/images/vanilla/Book.webp' },
       { to: '/contact', label: 'Contact', icon: '/images/vanilla/Book_and_Quill.webp' },
       { to: '/privacy', label: 'Privacy', icon: '/images/vanilla/Paper.webp' },
     ],
@@ -52,7 +53,7 @@ export default function TopBar() {
   const pageLabel = getPageLabel(pathname);
   const { undo, redo, canUndo, canRedo } = useBuild();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [lowPerformance, setLowPerformance] = useState(() => document.documentElement.hasAttribute('data-low-perf'));
+  const lowPerformance = useLowPerformance();
   const [showFirstLaunchHint, setShowFirstLaunchHint] = useState(
     () => localStorage.getItem(FIRST_LAUNCH_KEY) !== '1',
   );
@@ -81,7 +82,6 @@ export default function TopBar() {
   // "/" while already on "/" is a no-op) shows it immediately too.
   function toggleLowPerformance() {
     applyLowPerformance(!lowPerformance, true);
-    setLowPerformance(!lowPerformance);
   }
 
   function handleBrandClick() {
@@ -188,7 +188,7 @@ export default function TopBar() {
               type="button"
               aria-label="Low performance mode"
               aria-pressed={lowPerformance}
-              title={lowPerformance ? 'Animations off (low performance mode)' : 'Animations on'}
+              title={lowPerformance ? 'Low performance mode on: no animations or zone backgrounds' : 'Low performance mode off'}
               onClick={toggleLowPerformance}
               className="-mr-1.5 w-7 h-7 flex items-center justify-center rounded-md text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >

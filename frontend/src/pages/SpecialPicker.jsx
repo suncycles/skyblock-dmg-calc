@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useBuild } from '../context/BuildContext';
 import { getSpecialConfig, computeSpecialBonus, crownOfAvariceStats } from '../lib/specialWeapons';
-import { parseShorthandNumber } from '../lib/numberInput';
+import NumberInput from '../components/NumberInput';
 import { formatItemName } from '../lib/mcText';
 import { SLOT_TEXTURES } from '../lib/icons';
 import { Keyworded } from '../lib/damageFormat';
@@ -39,12 +39,6 @@ export default function SpecialPicker() {
     );
   }
 
-  function handleChange(e) {
-    let num = Math.max(0, parseShorthandNumber(e.target.value));
-    if (config.max != null) num = Math.min(num, config.max);
-    setSpecialValue(slot, num);
-  }
-
   const bonus = computeSpecialBonus(config, value);
   const bonusText =
     config.kind === 'bestiary'
@@ -74,12 +68,12 @@ export default function SpecialPicker() {
         <label className="text-sm font-bold text-black" htmlFor="special-value">
           {config.inputLabel}
         </label>
-        <input
+        <NumberInput
           id="special-value"
-          type="text"
-          inputMode="decimal"
-          value={value || ''}
-          onChange={handleChange}
+          allowSuffix
+          max={config.max}
+          value={value}
+          onChange={(num) => setSpecialValue(slot, num)}
           placeholder={config.placeholder || 'e.g. 25m'}
           className="px-3 py-2 bg-black text-white border-2 border-neutral-700"
         />

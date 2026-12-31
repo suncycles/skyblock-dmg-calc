@@ -1,6 +1,6 @@
-// Classifies an item's NEU-REPO `category` into weapon, armor, or equipment (Necklace/Cloak/Belt/Gloves).
+// Classifies an item's NEU-REPO `category` into weapon, armor, or equipment (Necklace/Cloak/Belt/Gloves/Bracelet).
 const ARMOR_CATEGORY_SUFFIXES = ['HELMET', 'CHESTPLATE', 'LEGGINGS', 'BOOTS'];
-const EQUIPMENT_CATEGORY_SUFFIXES = ['NECKLACE', 'CLOAK', 'BELT', 'GLOVES'];
+const EQUIPMENT_CATEGORY_SUFFIXES = ['NECKLACE', 'CLOAK', 'BELT', 'GLOVES', 'BRACELET'];
 
 export function getGearType(category) {
   const upper = (category || '').toUpperCase();

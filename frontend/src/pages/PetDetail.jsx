@@ -7,7 +7,6 @@ import { rarityColorCode, formatItemName, parseMinecraftLine, MC_COLORS } from '
 import { petLoreItemId, buildPetTooltipLines, getMaxPetLevel, MAX_PET_LEVEL, applyTierBoost } from '../lib/petData';
 import { computePlayerDefense } from '../lib/playerDefense';
 import { fetchNeuItem } from '../lib/neuItems';
-import { parseShorthandNumber } from '../lib/numberInput';
 import { SLOT_TEXTURES } from '../lib/icons';
 import WeaponIcon from '../components/WeaponIcon';
 import McTooltipLines from '../components/McTooltipLines';
@@ -149,12 +148,11 @@ export default function PetDetail() {
                 <label className="text-xs font-bold text-black" htmlFor="pet-bank-coins">
                   Coins in Bank (Legendary Treasure)
                 </label>
-                <input
+                <NumberInput
                   id="pet-bank-coins"
-                  type="text"
-                  inputMode="decimal"
-                  value={bankCoins || ''}
-                  onChange={(e) => setPetBankCoins(Math.max(0, parseShorthandNumber(e.target.value)))}
+                  allowSuffix
+                  value={bankCoins}
+                  onChange={setPetBankCoins}
                   placeholder="e.g. 10m"
                   className="w-full px-2 py-1 mt-1 text-sm bg-black text-white border-2 border-neutral-700"
                 />
@@ -163,12 +161,11 @@ export default function PetDetail() {
                 <label className="text-xs font-bold text-black" htmlFor="pet-gold-collection">
                   Gold Collection (Shining Scales)
                 </label>
-                <input
+                <NumberInput
                   id="pet-gold-collection"
-                  type="text"
-                  inputMode="decimal"
-                  value={goldCollection || ''}
-                  onChange={(e) => setPetGoldCollection(Math.max(0, parseShorthandNumber(e.target.value)))}
+                  allowSuffix
+                  value={goldCollection}
+                  onChange={setPetGoldCollection}
                   placeholder="e.g. 100m"
                   className="w-full px-2 py-1 mt-1 text-sm bg-black text-white border-2 border-neutral-700"
                 />

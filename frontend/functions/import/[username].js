@@ -33,7 +33,12 @@ export async function onRequestGet({ request, params, env }) {
 
   let data = null;
   if (UNFURLER_RE.test(request.headers.get('User-Agent') || '')) {
-    data = await fetch(`${WORKER_BASE_URL}/api/hypixel/import?username=${username}`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
+    // The Worker rate-limits by caller, and from here it would see Cloudflare's shared address, so
+    // the visitor's own is passed along with the secret that lets the Worker trust it.
+    const headers = env.PREVIEW_KEY
+      ? { 'X-SkyDmg-Preview-Key': env.PREVIEW_KEY, 'X-SkyDmg-Client-IP': request.headers.get('CF-Connecting-IP') || '' }
+      : {};
+    data = await fetch(`${WORKER_BASE_URL}/api/hypixel/import?username=${username}`, { headers, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
       .then((r) => r.json())
       .catch(() => null);
     if (data?.code === 'invalid_username') return shell;

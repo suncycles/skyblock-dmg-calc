@@ -5,6 +5,7 @@ import { WORKER_BASE_URL } from './apiConfig';
 import { INFERNAL_CRIMSON_MAX_STACKS } from './armorSetBonuses';
 import { GOD_POTION_MIXINS } from './godPotion';
 import { isDungeonClassId } from './dungeonClass';
+import { trimItemForSlot } from './slotSelection';
 
 /* Encodes the whole build into one URL-safe string and decodes it back, powering the Loadouts
    Export/Import buttons and the /loadout/:code share-link route. Only item.id, petId + tier and the
@@ -128,11 +129,12 @@ function buildEncodableState({
     };
   }
 
-  if (loadout.accessory?.item) {
-    encodedLoadout.accessory = {
-      id: loadout.accessory.item.id,
-      modifiers: diffFromDefaults(loadout.accessory.modifiers, emptyAccessoryModifiers()),
-    };
+  // Magical Power, Tuning and the rest live on the slot even before a Power Stone is picked.
+  if (loadout.accessory) {
+    const modifiers = diffFromDefaults(loadout.accessory.modifiers, emptyAccessoryModifiers());
+    if (loadout.accessory.item || Object.keys(modifiers).length > 0) {
+      encodedLoadout.accessory = { id: loadout.accessory.item?.id ?? null, modifiers };
+    }
   }
 
   return {
@@ -172,18 +174,13 @@ function expandState(compact, itemData) {
     const item = findGearItem(itemData, encoded.id);
     if (!item) continue;
     const rawModifiers = compact.v >= 2 ? unpackModifiersDiff(encoded.modifiers) : encoded.modifiers;
-    loadout[slot] = {
-      item: {
-        id: item.id,
-        name: item.name,
-        material: item.material,
-        category: item.category,
-        tier: item.tier,
-        lore: item.lore || [],
-        color: item.color,
-      },
-      modifiers: withDefaults(rawModifiers, emptyModifiers()),
-    };
+    const modifiers = withDefaults(rawModifiers, emptyModifiers());
+    // A link is untrusted: a reforge the catalog doesn't know would print as-is in the item's name,
+    // the link's Discord preview included.
+    const reforgeKnown = !!(itemData?.reforges?.[modifiers.reforge] || itemData?.reforgeStones?.[modifiers.reforge]);
+    if (modifiers.reforge && itemData?.reforges && !reforgeKnown) modifiers.reforge = null;
+    // The same record a click stores, gemstone socket types included.
+    loadout[slot] = { item: trimItemForSlot(slot, item), modifiers };
   }
 
   const encodedPet = compact.loadout?.pet;
@@ -202,13 +199,12 @@ function expandState(compact, itemData) {
 
   const encodedAccessory = compact.loadout?.accessory;
   if (encodedAccessory) {
-    const power = getPowerById(encodedAccessory.id);
-    if (power) {
-      loadout.accessory = {
-        item: { id: power.id, name: power.name, iconId: power.sourceItemId || null, material: power.sourceItemId ? 'SKULL' : 'BOOK' },
-        modifiers: withDefaults(encodedAccessory.modifiers, emptyAccessoryModifiers()),
-      };
-    }
+    // No Power Stone (or one since removed) still keeps the slot's Magical Power and Tuning.
+    const power = encodedAccessory.id ? getPowerById(encodedAccessory.id) : null;
+    loadout.accessory = {
+      item: power ? { id: power.id, name: power.name, iconId: power.sourceItemId || null, material: power.sourceItemId ? 'SKULL' : 'BOOK' } : null,
+      modifiers: withDefaults(encodedAccessory.modifiers, emptyAccessoryModifiers()),
+    };
   }
 
   return {
@@ -305,13 +301,17 @@ export async function decodeLoadoutCode(code, itemData) {
   try {
     return await decodeEmbeddedBlob(code, itemData);
   } catch (localErr) {
+    // Only a 404 means the link is bad; a network error, 429 or 5xx is flagged `temporary` so the
+    // page can say to try again instead of calling a good link corrupted.
+    const temporary = () => Object.assign(new Error('Loadout link unavailable right now'), { temporary: true });
     let res;
     try {
       res = await fetch(`${WORKER_BASE_URL}/api/loadout/${encodeURIComponent(code)}`);
     } catch {
-      throw localErr;
+      throw temporary();
     }
-    if (!res.ok) throw localErr;
+    if (res.status === 404) throw localErr;
+    if (!res.ok) throw temporary();
     const { code: resolvedCode } = await res.json();
     return decodeEmbeddedBlob(resolvedCode, itemData);
   }

@@ -90,7 +90,7 @@ export function formatCoinsPerPercent(cost, percentIncrease) {
 // number or one with a K/M/B/T suffix (case-insensitive, optional space, e.g. "2.5m" -> 2500000).
 // Returns null when the text isn't a valid number, so callers can tell "empty/invalid" apart from 0.
 export function parseCoinsShort(raw) {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/,/g, '');
   if (!trimmed) return null;
   const match = trimmed.match(/^(-?[\d.]+)\s*([kmbt])?$/i);
   if (!match) return null;
