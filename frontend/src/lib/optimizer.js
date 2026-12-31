@@ -243,24 +243,28 @@ function withTierExtras(chains, tierIndex, ids) {
   return Array.isArray(chains) ? add(chains) : Object.fromEntries(Object.entries(chains).map(([family, chain]) => [family, add(chain)]));
 }
 
-// Slayer only, not Archer (user-set 2026-12-30), each at the tier it scores closest to. Helmet extras
-// join the crown chain, where Primordial and Warden already sit: Fragged Primordial beside
-// Primordial, Fragged Wolfhound at Fiery (its full set with Beast Swipe ties Fiery Crimson's), and
-// Fragged Warden beside Warden, a sidegrade (user-set 2026-12-30). Elsewhere they join every family's chain, as Shadow Assassin does:
-// Fragged Primordial at Shadow Assassin, the nearest, and Fragged Wolfhound at Fiery.
+// Slayer only, not Archer (user-set 2026-12-30). Helmet extras join the crown chain, where Primordial
+// and Warden already sit: Fragged Primordial beside Primordial, Fragged Warden beside Warden.
+// Elsewhere they join every family's chain, as Shadow Assassin does: Fragged Primordial at Shadow
+// Assassin, the nearest it scores. Wolfhound and Fragged Wolfhound sit beside Infernal in every
+// slot (user-set 2026-12-30); that last tier is walked from any Kuudra tier.
 const SLAYER_BASE_ARMOR = slayerArmorProgression(SLAYER_KUUDRA_FAMILIES, 'CRIMSON');
+const wolfhoundPieces = (suffix) => [`WOLFHOUND_${suffix}`, `STARRED_WOLFHOUND_${suffix}`];
+const lastTier = (chain) => chain.length - 1;
 const SLAYER_ARMOR_PROGRESSION = {
   helmet: {
     ...SLAYER_BASE_ARMOR.helmet,
-    CRIMSON: [[1, 'STARRED_PRIMORDIAL_HELMET'], [4, 'STARRED_WOLFHOUND_HELMET'], [5, 'STARRED_WARDEN_HELMET']].reduce(
-      (chain, [tier, id]) => withTierExtras(chain, tier, [id]),
-      SLAYER_BASE_ARMOR.helmet.CRIMSON,
-    ),
+    CRIMSON: [
+      [1, ['STARRED_PRIMORDIAL_HELMET']],
+      [5, ['STARRED_WARDEN_HELMET']],
+      [lastTier(SLAYER_BASE_ARMOR.helmet.CRIMSON), wolfhoundPieces('HELMET')],
+    ].reduce((chain, [tier, ids]) => withTierExtras(chain, tier, ids), SLAYER_BASE_ARMOR.helmet.CRIMSON),
   },
   ...Object.fromEntries(
     ['chestplate', 'leggings', 'boots'].map((slot) => {
       const suffix = slot.toUpperCase();
-      return [slot, withTierExtras(withTierExtras(SLAYER_BASE_ARMOR[slot], 0, [`STARRED_PRIMORDIAL_${suffix}`]), 5, [`STARRED_WOLFHOUND_${suffix}`])];
+      const chains = withTierExtras(SLAYER_BASE_ARMOR[slot], 0, [`STARRED_PRIMORDIAL_${suffix}`]);
+      return [slot, Object.fromEntries(Object.entries(chains).map(([family, chain]) => [family, withTierExtras(chain, lastTier(chain), wolfhoundPieces(suffix))]))];
     }),
   ),
 };

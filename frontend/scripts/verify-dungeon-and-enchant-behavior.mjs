@@ -2745,7 +2745,10 @@ try {
     const catalog = {
       ...EMPTY_ITEM_DATA,
       weapons: [item('POOCH_SWORD', 'SWORD', 100), item('TORMENTOR', 'SWORD', 400), item('TERMINATOR', 'BOW', 100), item('STARRED_ITEM_SPIRIT_BOW', 'DUNGEON BOW', 400)],
-      armor: [item('WARDEN_HELMET', 'HELMET', 100), item('STARRED_WARDEN_HELMET', 'HELMET', 400), item('SHADOW_ASSASSIN_HELMET', 'DUNGEON HELMET', 100), item('DIAMOND_NECRON_HEAD', 'DUNGEON HELMET', 400)],
+      armor: [
+        item('WARDEN_HELMET', 'HELMET', 100), item('STARRED_WARDEN_HELMET', 'HELMET', 400), item('SHADOW_ASSASSIN_HELMET', 'DUNGEON HELMET', 100), item('DIAMOND_NECRON_HEAD', 'DUNGEON HELMET', 400),
+        item('CRIMSON_CHESTPLATE', 'CHESTPLATE', 100), item('INFERNAL_CRIMSON_CHESTPLATE', 'CHESTPLATE', 900), item('WOLFHOUND_CHESTPLATE', 'CHESTPLATE', 400), item('STARRED_WOLFHOUND_CHESTPLATE', 'CHESTPLATE', 400),
+      ],
     };
     const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
     const worn = (id, stars = 0) => ({ item: [...catalog.weapons, ...catalog.armor].find((x) => x.id === id), modifiers: { ...defaults.emptyModifiers(), stars } });
@@ -2755,6 +2758,10 @@ try {
     assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD') }, 'weapon')).includes('TORMENTOR'), 'Slayer: Tormentor in the Sven chain');
     assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'Slayer: Fragged Warden');
     assert.ok(!(await offered('archer', { weapon: worn('TERMINATOR'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'not in Archer');
+    // Wolfhound sits beside Infernal, in the last tier, so a Basic Crimson piece reaches it while Infernal stays a step away.
+    const fromBasic = await offered('slayer', { weapon: worn('POOCH_SWORD'), chestplate: worn('CRIMSON_CHESTPLATE') }, 'chestplate');
+    assert.ok(fromBasic.includes('WOLFHOUND_CHESTPLATE') && fromBasic.includes('STARRED_WOLFHOUND_CHESTPLATE'), `Wolfhound from Basic Crimson: ${fromBasic}`);
+    assert.ok(!fromBasic.includes('INFERNAL_CRIMSON_CHESTPLATE'), 'Infernal still needs the tiers before it');
     for (const [mode, wanted] of [['dungeon_archer', true], ['dungeon_berserk', false], ['dungeon_healer_tank', false]]) {
       const loadout = { weapon: worn('TERMINATOR', 5), helmet: worn('SHADOW_ASSASSIN_HELMET', 5) };
       assert.equal((await offered(mode, loadout, 'helmet')).includes('DIAMOND_NECRON_HEAD'), wanted, `${mode}: Diamond heads`);
