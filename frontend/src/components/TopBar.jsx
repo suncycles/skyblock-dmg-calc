@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { getPageLabel } from '../lib/pageTitles';
 import { ENTRY_DISMISSED_KEY, SHOW_ENTRY_EVENT } from '../lib/entryScreen';
 import { useBuild } from '../context/BuildContext';
+import { applyLowPerformance } from '../lib/lowPerformance';
 
 // Build tools (Compare/Optimize/Import) first, then the reference pages.
 const MENU_SECTIONS = [
@@ -47,6 +48,7 @@ export default function TopBar() {
   const pageLabel = getPageLabel(pathname);
   const { undo, redo, canUndo, canRedo } = useBuild();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lowPerformance, setLowPerformance] = useState(() => document.documentElement.hasAttribute('data-low-perf'));
   const [showFirstLaunchHint, setShowFirstLaunchHint] = useState(
     () => localStorage.getItem(FIRST_LAUNCH_KEY) !== '1',
   );
@@ -73,6 +75,11 @@ export default function TopBar() {
   // components/EntryScreen.jsx), not the loadout grid - un-dismisses it so a fresh page load
   // shows it again, and fires SHOW_ENTRY_EVENT so an already-mounted Landing.jsx (navigating to
   // "/" while already on "/" is a no-op) shows it immediately too.
+  function toggleLowPerformance() {
+    applyLowPerformance(!lowPerformance, true);
+    setLowPerformance(!lowPerformance);
+  }
+
   function handleBrandClick() {
     sessionStorage.removeItem(ENTRY_DISMISSED_KEY);
     window.dispatchEvent(new Event(SHOW_ENTRY_EVENT));
@@ -174,6 +181,16 @@ export default function TopBar() {
                 Credits
               </Link>
             )}
+            <button
+              type="button"
+              aria-label="Low performance mode"
+              aria-pressed={lowPerformance}
+              title={lowPerformance ? 'Animations off (low performance mode)' : 'Animations on'}
+              onClick={toggleLowPerformance}
+              className="-mr-1.5 w-7 h-7 flex items-center justify-center rounded-md text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <SparkleIcon off={lowPerformance} />
+            </button>
           </nav>
         </div>
       </header>
@@ -256,6 +273,21 @@ function StackIcon({ open }) {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M2.5 4.5H15.5M2.5 9H15.5M2.5 13.5H15.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SparkleIcon({ off }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M8 2.5l1.3 3.7 3.7 1.3-3.7 1.3L8 12.5l-1.3-3.7L3 7.5l3.7-1.3L8 2.5zM13.5 11l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        opacity={off ? 0.45 : 1}
+      />
+      {off && <path d="M2.5 15.5L15.5 2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
     </svg>
   );
 }

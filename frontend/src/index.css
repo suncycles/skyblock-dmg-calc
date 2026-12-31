@@ -59,6 +59,14 @@ body {
   }
 }
 
+/* Low performance mode (lib/lowPerformance.js, the top bar's toggle): no animations or transitions. */
+html[data-low-perf] *,
+html[data-low-perf] *::before,
+html[data-low-perf] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* ---------------------------------------------------------------------------------------
    Site-wide typography polish. Every page reuses the same literal "text-xl font-bold" h1
    pattern for its title and the same "text-[9px]" size for the tiniest chest-GUI slot labels
