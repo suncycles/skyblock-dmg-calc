@@ -162,10 +162,20 @@ function buildSpawnEggSvg(base, spots) {
   );
 }
 
+// The animated renders, each with a first-frame copy in mob_images/still/ for low performance mode:
+// a browser can't pause an animated image, so the still is swapped in instead.
+export const ANIMATED_MOB_IMAGES = new Set([
+  'Creeper_(charged,_invisible).webp', 'Flare.webp', "Jumpin'_Jack.webp", 'Silverfish.webp', 'ashfang.webp', 'bat.webp',
+  'bezal.webp', 'bladesoul.webp', 'blaze.webp', 'butterfly.webp', 'ender_dragon.webp', 'endermite.webp',
+  'flaming_spider.webp', 'ghast.webp', 'grunt.webp', 'undead.webp',
+]);
+
 // Real baked mob-model render, when one exists for this mob (see mobModelIcons.json) -
 // otherwise null, and the caller should fall back to the classified spawn-egg icon.
-export function getMobModelIcon(mobName) {
-  return MOB_MODEL_ICONS[mobName] || null;
+export function getMobModelIcon(mobName, still = false) {
+  const path = MOB_MODEL_ICONS[mobName] || null;
+  const file = path?.split('/').pop();
+  return still && ANIMATED_MOB_IMAGES.has(file) ? `/images/mob_images/still/${file}` : path;
 }
 
 export function getMobIconDataUri(mobName) {

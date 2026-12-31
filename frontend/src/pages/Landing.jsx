@@ -24,6 +24,7 @@ import { getSkyblockLevelColor } from '../lib/playerStats';
 import { MOB_TYPES } from '../lib/mobTypes';
 import { dropdownPanel, dropdownItemActive, dropdownItemMuted } from '../lib/guiStyles';
 import { getMobModelIcon, getMobIconDataUri } from '../lib/mobIcons';
+import { useLowPerformance } from '../lib/lowPerformance';
 import { getGodPotionTooltipLines, getDungeonPotionTooltipLines, dungeonPotionEffects } from '../lib/godPotion';
 import { STAT_LABELS, formatStatValue } from '../lib/reforgeData';
 import { formatItemName, rarityGlowFilter } from '../lib/mcText';
@@ -110,6 +111,7 @@ function ToolbarButton({ icon, label, onClick }) {
 // mob-head filler. Everything else is an inert dark-grey glass pane.
 export default function Landing() {
   const navigate = useNavigate();
+  const lowPerformance = useLowPerformance();
   const {
     loadout,
     removeSlot,
@@ -808,7 +810,7 @@ export default function Landing() {
                   return (
                     <img
                       key={name}
-                      src={getMobModelIcon(name) || getMobIconDataUri(name)}
+                      src={getMobModelIcon(name, lowPerformance) || getMobIconDataUri(name)}
                       alt={name}
                       className="absolute top-1/2 object-contain pixelated"
                       style={{

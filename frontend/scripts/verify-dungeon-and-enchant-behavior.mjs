@@ -3083,6 +3083,24 @@ try {
     }
     assert.ok(!finalDamage.conditionMatchesMob(elite.condition, { name: 'Zombie', types: ['Undead'] }), 'a plain mob does not');
   });
+
+  // 63. Low performance mode can't pause an animated image, so each animated mob render has a still
+  // first frame that getMobModelIcon swaps in. A new animated render needs one too: draw frame 0 onto
+  // the full canvas (Pillow: Image.open(f).seek(0), then save as WEBP) into mob_images/still/.
+  await check('Every animated mob image has a still copy for low performance mode', async () => {
+    const fs = await import('node:fs');
+    const { ANIMATED_MOB_IMAGES, getMobModelIcon } = await server.ssrLoadModule('/src/lib/mobIcons.js');
+    const dir = new URL('../public/images/mob_images/', import.meta.url);
+    const isAnimated = (file) => {
+      const head = fs.readFileSync(file).subarray(0, 21);
+      return head.toString('ascii', 12, 16) === 'VP8X' && (head[20] & 0x02) !== 0;
+    };
+    const animated = fs.readdirSync(dir).filter((f) => f.endsWith('.webp') && isAnimated(new URL(f, dir)));
+    assert.deepEqual(animated.sort(), [...ANIMATED_MOB_IMAGES].sort());
+    for (const f of animated) assert.ok(!isAnimated(new URL(`still/${f}`, dir)), `${f} has a still copy`);
+    assert.equal(getMobModelIcon('Ashfang', true), '/images/mob_images/still/ashfang.webp');
+    assert.equal(getMobModelIcon('Ashfang'), '/images/mob_images/ashfang.webp');
+  });
 } finally {
   await server.close();
 }

@@ -5,6 +5,7 @@ import { MOB_TYPES, ALL_MOB_TYPES, MOB_TYPE_COUNTS } from '../lib/mobTypes';
 import { MOB_LOCATIONS, ALL_LOCATIONS, LOCATION_COUNTS } from '../lib/mobLocations';
 import { MOB_TYPE_SYMBOLS } from '../lib/damageSymbols';
 import { getMobIconDataUri, getMobModelIcon } from '../lib/mobIcons';
+import { useLowPerformance } from '../lib/lowPerformance';
 import PageHeader from '../components/PageHeader';
 
 const ALL_MOB_NAMES = Object.keys(MOB_TYPES).sort((a, b) => a.localeCompare(b));
@@ -66,6 +67,7 @@ function FilterSection({ title, expanded, onToggle, activeCount, children }) {
 // multi-select target list.
 export default function TargetMobPicker() {
   const { targetMobs, toggleTargetMob } = useBuild();
+  const lowPerformance = useLowPerformance();
   const { showTooltip, hideTooltip, handleTapOrActivate, guardHover } = useTooltip();
   const [query, setQuery] = useState('');
   const [activeLocations, setActiveLocations] = useState(() => new Set());
@@ -221,7 +223,7 @@ export default function TargetMobPicker() {
                   )}
                   <div className="flex-1 w-full min-h-0 flex items-center justify-center">
                     <img
-                      src={getMobModelIcon(name) || getMobIconDataUri(name)}
+                      src={getMobModelIcon(name, lowPerformance) || getMobIconDataUri(name)}
                       alt={name}
                       loading="lazy"
                       className="max-w-full max-h-full object-contain pixelated"

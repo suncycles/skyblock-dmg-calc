@@ -11,7 +11,7 @@ export const PATCH_NOTES = [
       "Wolfhound's Beast Swipe is modeled: every melee hit lands twice. It shows as its own line in DPS and the hit graph.",
       "The optimizer counts Crimson Swipe's double-damage opening hit, so it now ranks Crimson armor on the same fight the Damage page shows.",
       'Dungeon/Archer optimizer: every Diamond boss head, Spirit Shortbow and the Skeleton pet.',
-      'Low performance mode: the sparkle button in the top bar turns off animations, and keeps the Hub background and colors instead of switching to each mob\'s zone. On by default on phones.',
+      'Low performance mode: the sparkle button in the top bar turns off animations, shows animated mobs as still pictures, and keeps the Hub background and colors instead of switching to each mob\'s zone. On by default on phones.',
       'New Contact and Patches pages. Contact sits in the top bar, and Damage moved into the menu.',
       'Pages that don\'t exist now show a proper "Page not found".',
       "Star caps follow Hypixel's own data: Hunter armor, Hellstorm Staff, Yeti Sword, Arachne armor and 40 more can be starred, and Reaper and Unstable Dragon gear stop at 5 stars.",
