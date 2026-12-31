@@ -935,6 +935,12 @@ export default function DamageSources({ embedded = false }) {
                             <span className="text-right font-mono">{Math.round(dps.crimsonSwipe).toLocaleString()}</span>
                           </>
                         )}
+                        {dpsKind !== 'beam' && dps.beastSwipe > 0 && (
+                          <>
+                            <span>Beast Swipe DPS (every hit)</span>
+                            <span className="text-right font-mono">{Math.round(dps.beastSwipe).toLocaleString()}</span>
+                          </>
+                        )}
                         {dpsKind === 'beam' && dps.beam > 0 && (
                           <>
                             <span>Mage Beam DPS ({round1(dps.meleeHitsPerSecond)}/s)</span>

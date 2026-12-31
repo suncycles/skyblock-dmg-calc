@@ -351,6 +351,12 @@ function DpsResultCard({ label, r }) {
             <span className="text-right font-mono">{Math.round(r.dps.fireAspect).toLocaleString()}</span>
             <span>Crimson Swipe ({DPS_HITS_PER_SECOND.crimsonSwipe}/s)</span>
             <span className="text-right font-mono">{Math.round(r.dps.crimsonSwipe).toLocaleString()}</span>
+            {r.dps.beastSwipe > 0 && (
+              <>
+                <span>Beast Swipe (every hit)</span>
+                <span className="text-right font-mono">{Math.round(r.dps.beastSwipe).toLocaleString()}</span>
+              </>
+            )}
           </div>
           <div className="flex items-baseline justify-between border-t border-neutral-400 pt-1 mt-1">
             <span className="text-xs font-bold text-black">Total DPS</span>

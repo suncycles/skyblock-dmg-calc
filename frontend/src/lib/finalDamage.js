@@ -696,6 +696,9 @@ export function computeDpsBreakdown(sources, mob, loadout, useDungeonizedStats =
   const thunderlord = (thunderlordProc?.finalDamage || 0) * DPS_HITS_PER_SECOND.thunderlord;
   const fireAspect = (fireAspectProc?.finalDamage || 0) * DPS_HITS_PER_SECOND.fireAspect;
   const crimsonSwipe = (crimsonSwipeProc?.finalDamage || 0) * DPS_HITS_PER_SECOND.crimsonSwipe;
+  // Wolfhound's Beast Swipe: a second copy of the steady hit on every melee swing. A bow fires no
+  // swing, and it is left out of the Beam total below, where the Beam replaces the swing.
+  const beastSwipe = sources.hasBeastSwipe && !isBowWeapon ? expectedArrowDamage * meleeHitsPerSecond : 0;
   // Mage Beam fires alongside every melee hit, at the same rate, since it is the same swing. Not
   // folded into `total`: every other caller means melee-family DPS only, and the Optimizer has its
   // own 'dungeon_mage_beam' mode. DamageSources.jsx's DPS view adds it on top of `total` while Mage
@@ -723,9 +726,10 @@ export function computeDpsBreakdown(sources, mob, loadout, useDungeonizedStats =
     thunderlord,
     fireAspect,
     crimsonSwipe,
+    beastSwipe,
     beam,
     meleeHitsPerSecond,
-    total: melee + venomous + thunderlord + fireAspect + crimsonSwipe,
+    total: melee + venomous + thunderlord + fireAspect + crimsonSwipe + beastSwipe,
     venomousProc,
     beamProc,
     venomousBeam,
@@ -954,6 +958,9 @@ export function simulateHitByHit(
       }
     }
 
+    // Beast Swipe repeats this hit's own swing (computeDpsBreakdown's beastSwipe).
+    const beastSwipeDamage = sources.hasBeastSwipe && !simIsBowWeapon && !beam ? meleeDamage : 0;
+
     let venomousDamage = 0;
     if (sources.venomousProc) {
       // Stacks cap at MAX_VENOMOUS_STACKS; a full-fight window runs past that, so the cap really binds
@@ -963,7 +970,7 @@ export function simulateHitByHit(
       venomousDamage = (perStack * activeStacks * DPS_HITS_PER_SECOND.venomous) / meleeHitsPerSecond;
     }
 
-    const totalDamage = meleeDamage + fireAspectDamage + thunderlordDamage + crimsonSwipeDamage + venomousDamage;
+    const totalDamage = meleeDamage + fireAspectDamage + thunderlordDamage + crimsonSwipeDamage + beastSwipeDamage + venomousDamage;
     // totalDamage is damage dealt during one hit-interval, with procs amortized to their share of it,
     // so multiplying back by meleeHitsPerSecond gives the instantaneous DPS this hit represents -
     // which varies hit to hit as Venomous stacks build and Execute/Prosecute ramps with draining HP%.
@@ -997,6 +1004,7 @@ export function simulateHitByHit(
         fireAspectDamage,
         thunderlordDamage,
         crimsonSwipeDamage,
+        beastSwipeDamage,
         venomousDamage,
         totalDamage,
         dps,

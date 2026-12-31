@@ -29,6 +29,7 @@ import { EQUIPMENT_SLOTS } from './equipmentSlots';
 import {
   VANQUISHED_SET,
   FINAL_DESTINATION_SET,
+  WOLFHOUND_SET,
   ABSOLUTE_UNIT_SETS,
   hasFullSet,
   countSetPieces,
@@ -98,6 +99,7 @@ import { isKuudraArmorId } from './slotSelection';
 export const OPTIMIZER_MODES = [
   { id: 'slayer', label: 'Slayer', icon: '/images/manual/slayer.webp' },
   { id: 'diana', label: 'Diana', icon: '/images/manual/diana.webp' },
+  { id: 'archer', label: 'Archer', icon: '/images/manual/arch_mode.webp' },
   { id: 'mage', label: 'Mage' },
   { id: 'dungeon_archer', label: 'Dungeon / Archer' },
   { id: 'dungeon_mage_beam', label: 'Dungeon / Mage Beam' },
@@ -135,6 +137,8 @@ const MODE_CONFIG = {
   slayer: { useDungeonizedStats: false, metric: 'dps' },
   // Diana is overworld Mythological combat: melee Total DPS, no Dungeonized Stats.
   diana: { useDungeonizedStats: false, metric: 'dps' },
+  // Archer is overworld bow combat: Total DPS (a bow's own fire rate), no Dungeonized Stats.
+  archer: { useDungeonizedStats: false, metric: 'dps' },
   mage: { useDungeonizedStats: false, metric: 'ability' },
   dungeon_archer: { useDungeonizedStats: true, metric: 'dps' },
   dungeon_mage_beam: { useDungeonizedStats: true, metric: 'beam' },
@@ -166,10 +170,12 @@ export function getModeConfig(mode, useMasterMode = false) {
 }
 
 // Slayer helmet chain. "10m/100m/1b coin COA" is Crown of Avarice's Coins Consumed special value
-// (lib/specialWeapons.js). Crimson is the only Kuudra family with Warden/Crown of Avarice
-// equivalents, and its power tiers are separate rungs so one is offered at a time;
-// Aurora/Fervor/Hollow run the same tiers without those two. Terror is excluded from Slayer armor.
+// (lib/specialWeapons.js). One Kuudra family (Crimson in Slayer, Terror in Archer) carries
+// Warden/Crown of Avarice equivalents, and its power tiers are separate rungs so one is offered at a
+// time; the other families run the same tiers without those two. Terror is excluded from Slayer
+// armor, and Archer is Slayer's armor with Terror in Crimson's place (user-set 2026-12-30).
 const SLAYER_KUUDRA_FAMILIES = ARMOR_VARIANT_FAMILIES.filter((family) => family !== 'TERROR');
+const ARCHER_KUUDRA_FAMILIES = ARMOR_VARIANT_FAMILIES.filter((family) => family !== 'CRIMSON');
 function kuudraHelmetTierChain(family) {
   return [
     [{ id: 'TARANTULA_HELMET' }],
@@ -180,34 +186,31 @@ function kuudraHelmetTierChain(family) {
     [{ id: `INFERNAL_${family}_HELMET` }],
   ];
 }
-const SLAYER_HELMET_PROGRESSION = {
-  CRIMSON: [
+function crownHelmetTierChain(family) {
+  return [
     [{ id: 'TARANTULA_HELMET' }],
     [
-      { id: 'CRIMSON_HELMET' },
+      { id: `${family}_HELMET` },
       { id: 'PRIMORDIAL_HELMET' },
       { id: 'CROWN_OF_AVARICE', special: 10_000_000, label: 'Crown of Avarice (10m Coins Consumed)' },
     ],
-    [{ id: 'HOT_CRIMSON_HELMET' }],
-    [{ id: 'BURNING_CRIMSON_HELMET' }],
-    [{ id: 'FIERY_CRIMSON_HELMET' }],
+    [{ id: `HOT_${family}_HELMET` }],
+    [{ id: `BURNING_${family}_HELMET` }],
+    [{ id: `FIERY_${family}_HELMET` }],
     [{ id: 'CROWN_OF_AVARICE', special: 100_000_000, label: 'Crown of Avarice (100m Coins Consumed)' }, { id: 'WARDEN_HELMET' }],
     [
       { id: 'CROWN_OF_AVARICE', special: 1_000_000_000, label: 'Crown of Avarice (1b Coins Consumed)' },
-      { id: 'INFERNAL_CRIMSON_HELMET' },
+      { id: `INFERNAL_${family}_HELMET` },
     ],
-  ],
-  AURORA: kuudraHelmetTierChain('AURORA'),
-  FERVOR: kuudraHelmetTierChain('FERVOR'),
-  HOLLOW: kuudraHelmetTierChain('HOLLOW'),
-};
+  ];
+}
 
 // Chestplate/leggings/boots: Shadow Assassin -> Necron's Armor -> the family's power tiers, one
 // named chain per family over a shared prefix.
-function otherArmorProgression(slot) {
+function otherArmorProgression(slot, families) {
   const suffix = slot.toUpperCase();
   return Object.fromEntries(
-    SLAYER_KUUDRA_FAMILIES.map((family) => [
+    families.map((family) => [
       family,
       [
         [{ id: `SHADOW_ASSASSIN_${suffix}` }],
@@ -222,12 +225,46 @@ function otherArmorProgression(slot) {
   );
 }
 
+// The crown family's helmet chain comes first.
+function slayerArmorProgression(families, crownFamily) {
+  const helmetFamilies = [crownFamily, ...families.filter((family) => family !== crownFamily)];
+  return {
+    helmet: Object.fromEntries(
+      helmetFamilies.map((family) => [family, family === crownFamily ? crownHelmetTierChain(family) : kuudraHelmetTierChain(family)]),
+    ),
+    chestplate: otherArmorProgression('chestplate', families),
+    leggings: otherArmorProgression('leggings', families),
+    boots: otherArmorProgression('boots', families),
+  };
+}
+// `ids` joined to tier `tierIndex` of one chain, or of every chain of a named-chain slot.
+function withTierExtras(chains, tierIndex, ids) {
+  const add = (chain) => chain.map((tier, i) => (i === tierIndex ? [...tier, ...ids.map((id) => ({ id }))] : tier));
+  return Array.isArray(chains) ? add(chains) : Object.fromEntries(Object.entries(chains).map(([family, chain]) => [family, add(chain)]));
+}
+
+// Slayer only, not Archer (user-set 2026-12-30), each at the tier it scores closest to. Helmet extras
+// join the crown chain, where Primordial and Warden already sit: Fragged Primordial beside
+// Primordial, Fragged Wolfhound at Fiery (its full set with Beast Swipe ties Fiery Crimson's), and
+// Fragged Warden beside Warden, a sidegrade (user-set 2026-12-30). Elsewhere they join every family's chain, as Shadow Assassin does:
+// Fragged Primordial at Shadow Assassin, the nearest, and Fragged Wolfhound at Fiery.
+const SLAYER_BASE_ARMOR = slayerArmorProgression(SLAYER_KUUDRA_FAMILIES, 'CRIMSON');
 const SLAYER_ARMOR_PROGRESSION = {
-  helmet: SLAYER_HELMET_PROGRESSION,
-  chestplate: otherArmorProgression('chestplate'),
-  leggings: otherArmorProgression('leggings'),
-  boots: otherArmorProgression('boots'),
+  helmet: {
+    ...SLAYER_BASE_ARMOR.helmet,
+    CRIMSON: [[1, 'STARRED_PRIMORDIAL_HELMET'], [4, 'STARRED_WOLFHOUND_HELMET'], [5, 'STARRED_WARDEN_HELMET']].reduce(
+      (chain, [tier, id]) => withTierExtras(chain, tier, [id]),
+      SLAYER_BASE_ARMOR.helmet.CRIMSON,
+    ),
+  },
+  ...Object.fromEntries(
+    ['chestplate', 'leggings', 'boots'].map((slot) => {
+      const suffix = slot.toUpperCase();
+      return [slot, withTierExtras(withTierExtras(SLAYER_BASE_ARMOR[slot], 0, [`STARRED_PRIMORDIAL_${suffix}`]), 5, [`STARRED_WOLFHOUND_${suffix}`])];
+    }),
+  ),
 };
+const ARCHER_ARMOR_PROGRESSION = slayerArmorProgression(ARCHER_KUUDRA_FAMILIES, 'TERROR');
 
 // Equipment: Ender 4-piece -> Molten 4-piece, then a per-slot branch. David's Cloak's Strength is a
 // manual Special value, defaulted to its max (50, MYTHIC) so the candidate compares at best case.
@@ -274,22 +311,28 @@ const SLAYER_PET_PROGRESSION = [
 // Diana: Griffin only - its Sacred Strength scales Strength with pet level.
 const DIANA_PET_PROGRESSION = [[{ petId: 'GRIFFIN' }]];
 
+// Midas' Sword compares at its Price Paid cap (lib/specialWeapons.js), and that 50m is priced into
+// its cost (pricing.js's COIN_DENOMINATED_SPECIAL_IDS). Gilded is its item-exclusive reforge stone.
+const MIDAS_SWORD_AT_CAP = { id: 'MIDAS_SWORD', forcedReforge: 'Gilded', special: 50_000_000 };
+
 // Slayer weapon rewards: one worst-to-best chain per Slayer type, independent of the others. Each
-// chain ends on its Fragged weapon (lib/slayerGear.js).
+// chain ends on its Fragged weapon (lib/slayerGear.js). Tormentor, Dark Claymore, the Cleavers and
+// Midas' Sword are sidegrades in the Revenant, Tarantula and Sven chains (user-set 2026-12-30), each
+// at the tier it scores closest to against that boss; above the whole chain, it joins the top tier.
 const SLAYER_WEAPON_PROGRESSION = {
   zombie: [
-    [{ id: 'UNDEAD_SWORD' }],
-    [{ id: 'REVENANT_SWORD' }],
-    [{ id: 'REAPER_SWORD' }],
+    [{ id: 'UNDEAD_SWORD' }, { id: 'CLEAVER' }],
+    [{ id: 'REVENANT_SWORD' }, { id: 'SUPER_CLEAVER' }, { id: 'HYPER_CLEAVER' }],
+    [{ id: 'REAPER_SWORD' }, { id: 'GIANT_CLEAVER' }, MIDAS_SWORD_AT_CAP],
     [{ id: 'AXE_OF_THE_SHREDDED' }],
-    [{ id: 'STARRED_AXE_OF_THE_SHREDDED' }],
+    [{ id: 'STARRED_AXE_OF_THE_SHREDDED' }, { id: 'TORMENTOR' }, { id: 'DARK_CLAYMORE' }],
   ],
   spider: [
-    [{ id: 'SPIDER_SWORD' }],
-    [{ id: 'RECLUSE_FANG' }],
-    [{ id: 'TARANTULA_FANG' }],
-    [{ id: 'SCORPION_FOIL' }],
-    [{ id: 'STING' }],
+    [{ id: 'SPIDER_SWORD' }, { id: 'CLEAVER' }],
+    [{ id: 'RECLUSE_FANG' }, { id: 'SUPER_CLEAVER' }],
+    [{ id: 'TARANTULA_FANG' }, { id: 'HYPER_CLEAVER' }, { id: 'GIANT_CLEAVER' }],
+    [{ id: 'SCORPION_FOIL' }, MIDAS_SWORD_AT_CAP],
+    [{ id: 'STING' }, { id: 'TORMENTOR' }, { id: 'DARK_CLAYMORE' }],
     [{ id: 'STARRED_STING' }],
   ],
   enderman: [
@@ -301,7 +344,12 @@ const SLAYER_WEAPON_PROGRESSION = {
   ],
   blaze_fire: [[{ id: 'FIREDUST_DAGGER' }], [{ id: 'BURSTFIRE_DAGGER' }], [{ id: 'HEARTFIRE_DAGGER' }], [{ id: 'STARRED_HEARTFIRE_DAGGER' }]],
   blaze_maw: [[{ id: 'MAWDUST_DAGGER' }], [{ id: 'BURSTMAW_DAGGER' }], [{ id: 'HEARTMAW_DAGGER' }], [{ id: 'STARRED_HEARTMAW_DAGGER' }]],
-  wolf: [[{ id: 'EDIBLE_MACE' }], [{ id: 'SHAMAN_SWORD' }], [{ id: 'POOCH_SWORD' }], [{ id: 'STARRED_POOCH_SWORD' }]],
+  wolf: [
+    [{ id: 'EDIBLE_MACE' }, { id: 'CLEAVER' }, { id: 'SUPER_CLEAVER' }],
+    [{ id: 'SHAMAN_SWORD' }, { id: 'HYPER_CLEAVER' }],
+    [{ id: 'POOCH_SWORD' }, { id: 'GIANT_CLEAVER' }, MIDAS_SWORD_AT_CAP],
+    [{ id: 'STARRED_POOCH_SWORD' }, { id: 'TORMENTOR' }, { id: 'DARK_CLAYMORE' }],
+  ],
 };
 
 // Diana armor (user-set 2026-10-30), one chain per Kuudra family so a worn Kuudra piece walks its
@@ -435,6 +483,22 @@ const DUNGEON_ARCHER_ARMOR_PROGRESSION = Object.fromEntries(ARMOR_SLOTS.map((slo
 // Dungeon/Archer pets: Ender Dragon and Golden Dragon as one flat sidegrade tier.
 const DUNGEON_ARCHER_PET_PROGRESSION = [[{ petId: 'ENDER_DRAGON' }, { petId: 'GOLDEN_DRAGON' }]];
 
+// Dungeon/Archer alone (user-set 2026-12-30); Berserker and Healer/Tank keep the shared lines above,
+// and Archer keeps the bow list. Every Diamond boss head joins the helmet line at the tier it scores
+// closest to, Spirit Shortbow (plain and starred, both Dungeon Bows) joins the bows, Skeleton the pets.
+const DUNGEON_ARCHER_MODE_ARMOR = {
+  ...DUNGEON_ARCHER_ARMOR_PROGRESSION,
+  helmet: [
+    [0, ['DIAMOND_BONZO_HEAD', 'DIAMOND_SCARF_HEAD']],
+    [1, ['DIAMOND_PROFESSOR_HEAD']],
+    [2, ['DIAMOND_THORN_HEAD', 'DIAMOND_LIVID_HEAD', 'DIAMOND_SADAN_HEAD', 'DIAMOND_NECRON_HEAD']],
+  ].reduce((chain, [tier, ids]) => withTierExtras(chain, tier, ids), DUNGEON_ARCHER_ARMOR_PROGRESSION.helmet),
+};
+const DUNGEON_ARCHER_MODE_WEAPONS = {
+  bow: [[...DUNGEON_ARCHER_WEAPON_PROGRESSION.bow[0], { id: 'ITEM_SPIRIT_BOW' }, { id: 'STARRED_ITEM_SPIRIT_BOW' }]],
+};
+const DUNGEON_ARCHER_MODE_PETS = [[...DUNGEON_ARCHER_PET_PROGRESSION[0], { petId: 'SKELETON' }]];
+
 // Mage progression, shared by Mage, Dungeon/Mage Beam and Dungeon/Mage Ability. Weapons are the
 // exception: Beam scales off melee Final Damage, so it has its own chain below.
 const MAGE_WEAPON_PROGRESSION = {
@@ -454,11 +518,10 @@ const MAGE_WEAPON_PROGRESSION = {
 };
 
 // Dungeon/Mage Beam weapons: Giant's Sword and Midas Sword as sidegrades, Dark Claymore on top.
-// Midas Sword forces Gilded, its item-exclusive reforge stone, and carries its Price Paid cap so
-// its Greed bonus isn't compared at 0%.
+// Midas Sword carries its Price Paid cap (MIDAS_SWORD_AT_CAP) so its Greed bonus isn't compared at 0%.
 const MAGE_BEAM_WEAPON_PROGRESSION = {
   sword: [
-    [{ id: 'GIANTS_SWORD' }, { id: 'MIDAS_SWORD', forcedReforge: 'Gilded', special: 50_000_000 }],
+    [{ id: 'GIANTS_SWORD' }, MIDAS_SWORD_AT_CAP],
     [{ id: 'DARK_CLAYMORE' }],
   ],
 };
@@ -565,11 +628,13 @@ const MAGE_PET_PROGRESSION = [[{ petId: 'GUARDIAN' }, { petId: 'CROW' }, { petId
 // ever narrow that, not improve it - the optimizer already surfaces whichever of these (or
 // anything else) is genuinely best for the equipped pet.
 
+// Archer: Slayer's lists apart from armor (above) and weapons, which are every bow.
 const ARMOR_PROGRESSION_BY_MODE = {
   slayer: SLAYER_ARMOR_PROGRESSION,
   diana: DIANA_ARMOR_PROGRESSION,
+  archer: ARCHER_ARMOR_PROGRESSION,
   mage: MAGE_ARMOR_PROGRESSION,
-  dungeon_archer: DUNGEON_ARCHER_ARMOR_PROGRESSION,
+  dungeon_archer: DUNGEON_ARCHER_MODE_ARMOR,
   dungeon_mage_beam: MAGE_BEAM_ARMOR_PROGRESSION,
   dungeon_mage_ability: MAGE_ABILITY_ARMOR_PROGRESSION,
   dungeon_berserk: DUNGEON_ARCHER_ARMOR_PROGRESSION,
@@ -578,6 +643,7 @@ const ARMOR_PROGRESSION_BY_MODE = {
 const EQUIPMENT_PROGRESSION_BY_MODE = {
   slayer: SLAYER_EQUIPMENT_PROGRESSION,
   diana: DIANA_EQUIPMENT_PROGRESSION,
+  archer: SLAYER_EQUIPMENT_PROGRESSION,
   mage: MAGE_EQUIPMENT_PROGRESSION,
   dungeon_archer: DUNGEON_EQUIPMENT_PROGRESSION,
   dungeon_mage_beam: MAGE_BEAM_EQUIPMENT_PROGRESSION,
@@ -600,8 +666,9 @@ function armorProgressionForMode(mode, loadout) {
 const PET_PROGRESSION_BY_MODE = {
   slayer: SLAYER_PET_PROGRESSION,
   diana: DIANA_PET_PROGRESSION,
+  archer: SLAYER_PET_PROGRESSION,
   mage: MAGE_PET_PROGRESSION,
-  dungeon_archer: DUNGEON_ARCHER_PET_PROGRESSION,
+  dungeon_archer: DUNGEON_ARCHER_MODE_PETS,
   dungeon_mage_beam: MAGE_PET_PROGRESSION,
   dungeon_mage_ability: MAGE_PET_PROGRESSION,
   dungeon_berserk: DUNGEON_ARCHER_PET_PROGRESSION,
@@ -610,8 +677,9 @@ const PET_PROGRESSION_BY_MODE = {
 const WEAPON_PROGRESSION_BY_MODE = {
   slayer: SLAYER_WEAPON_PROGRESSION,
   diana: DIANA_WEAPON_PROGRESSION,
+  archer: DUNGEON_ARCHER_WEAPON_PROGRESSION,
   mage: MAGE_WEAPON_PROGRESSION,
-  dungeon_archer: DUNGEON_ARCHER_WEAPON_PROGRESSION,
+  dungeon_archer: DUNGEON_ARCHER_MODE_WEAPONS,
   dungeon_mage_beam: MAGE_BEAM_WEAPON_PROGRESSION,
   dungeon_mage_ability: MAGE_WEAPON_PROGRESSION,
   dungeon_berserk: DUNGEON_ARCHER_WEAPON_PROGRESSION,
@@ -1115,12 +1183,12 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
         alwaysIncludeLastTier,
       );
       slotResults.push(...evaluated);
-      // Slayer only: the no-skip window covers Kuudra power tiers, but Warden, Primordial and Crown
-      // of Avarice are separate helmets the Crimson chain lists as reference points. They are
+      // Slayer and Archer only: the no-skip window covers Kuudra power tiers, but Warden, Primordial
+      // and Crown of Avarice are separate helmets the crown family's chain lists as reference points. They are
       // evaluated from any Crimson tier, above or below, and kept only when they beat what is worn.
       // Applies from the chain's first Kuudra tier on: what precedes it (Tarantula Helmet) is the
       // route into Crimson, not an alternative to it. Duplicates are dropped by the dedupe below.
-      if (mode === 'slayer' && currentKuudraFamily) {
+      if ((mode === 'slayer' || mode === 'archer') && currentKuudraFamily) {
         const isKuudra = (c) => ARMOR_VARIANT_FAMILIES.some((family) => c.id?.includes(family));
         const firstKuudraTier = progression.findIndex((tier) => tier.some(isKuudra));
         const tierLockExempt = progression.slice(Math.max(0, firstKuudraTier)).flat().filter((c) => !isKuudra(c));
@@ -1145,8 +1213,8 @@ async function evaluateItemSlotCandidates(loadout, itemData, build, modeConfig, 
 // with every piece worn (armorSetBonuses.js's hasFullSet), and swapping one piece at a time can lose
 // damage outright by breaking the set bonus the removed piece was contributing. So each is a single
 // candidate that swaps every slot at once, carrying over each slot's own reforge and ultimate
-// enchant. Vanquished and Final Destination are offered in Slayer only, Mythos'/Challenger's in
-// Diana only.
+// enchant. Vanquished and Final Destination are offered in Slayer and Archer only (`modes`),
+// Mythos'/Challenger's in Diana only, Wolfhound and Fragged Wolfhound (Beast Swipe) in Slayer only.
 const FULL_SET_CANDIDATES = [
   {
     category: 'Full Set',
@@ -1154,7 +1222,7 @@ const FULL_SET_CANDIDATES = [
     slots: EQUIPMENT_SLOTS,
     idsBySlot: { necklace: 'VANQUISHED_MAGMA_NECKLACE', cloak: 'VANQUISHED_GHAST_CLOAK', belt: 'VANQUISHED_BLAZE_BELT', gloves: 'VANQUISHED_GLOWSTONE_GAUNTLET' },
     setIds: VANQUISHED_SET,
-    slayerOnly: true,
+    modes: ['slayer', 'archer'],
   },
   {
     category: 'Full Set',
@@ -1162,8 +1230,16 @@ const FULL_SET_CANDIDATES = [
     slots: ARMOR_SLOTS,
     idsBySlot: { helmet: 'FINAL_DESTINATION_HELMET', chestplate: 'FINAL_DESTINATION_CHESTPLATE', leggings: 'FINAL_DESTINATION_LEGGINGS', boots: 'FINAL_DESTINATION_BOOTS' },
     setIds: FINAL_DESTINATION_SET,
-    slayerOnly: true,
+    modes: ['slayer', 'archer'],
   },
+  ...['', 'STARRED_'].map((prefix) => ({
+    category: 'Full Set',
+    label: `${prefix ? 'Fragged ' : ''}Wolfhound Armor (Full Set)`,
+    slots: ARMOR_SLOTS,
+    idsBySlot: Object.fromEntries(ARMOR_SLOTS.map((slot, i) => [slot, `${prefix}${WOLFHOUND_SET[i]}`])),
+    setIds: WOLFHOUND_SET.map((id) => `${prefix}${id}`),
+    modes: ['slayer'],
+  })),
 ];
 
 // `mode` is the raw id rather than modeConfig, since 'diana' and 'slayer' resolve to an identical
@@ -1171,7 +1247,7 @@ const FULL_SET_CANDIDATES = [
 async function evaluateFullSetCandidates(loadout, itemData, build, modeConfig, mob, mode) {
   const results = [];
   for (const set of FULL_SET_CANDIDATES) {
-    if (set.slayerOnly && mode !== 'slayer') continue;
+    if (set.modes && !set.modes.includes(mode)) continue;
     if (hasFullSet(loadout, set.slots, set.setIds)) continue; // already wearing it - nothing to suggest
     const candidateLoadout = { ...loadout };
     const apply = [];

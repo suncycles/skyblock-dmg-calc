@@ -12,6 +12,7 @@ const PROC_LABELS = {
   fireAspectDamage: 'Fire Aspect',
   thunderlordDamage: 'Thunderlord',
   crimsonSwipeDamage: 'Crimson Swipe',
+  beastSwipeDamage: 'Beast Swipe',
   venomousDamage: 'Venomous',
 };
 
@@ -24,6 +25,7 @@ const SOURCE_SERIES = [
   { key: 'fireAspectDamage', name: 'Fire Aspect', color: '#fb923c' },
   { key: 'thunderlordDamage', name: 'Thunderlord', color: '#38bdf8' },
   { key: 'crimsonSwipeDamage', name: 'Crimson Swipe', color: '#f472b6' },
+  { key: 'beastSwipeDamage', name: 'Beast Swipe', color: '#facc15' },
 ];
 const TOTAL_COLOR = '#4ade80';
 

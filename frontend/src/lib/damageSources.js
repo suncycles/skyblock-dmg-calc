@@ -30,6 +30,7 @@ import {
   SKELETON_MASTER_SET,
   PACK_MENTALITY_SETS,
   ABSOLUTE_UNIT_SETS,
+  WOLFHOUND_SET,
   SKELETON_MASTER_PER_PIECE_MULTIPLIER,
   SKELETON_MASTER_FULL_SET_MULTIPLIER,
   SKELETON_MASTER_FULL_SET_PIECES,
@@ -1343,6 +1344,10 @@ export async function collectDamageSources(
     // Speed, not only the +100% Ender damage line) applies only against Ender-type mobs, so
     // selectBaseStats adds it once the target is known.
     hasFinalDestinationFullSet: hasFullSet(loadout, ARMOR_SLOTS, FINAL_DESTINATION_SET),
+    // Wolfhound's Beast Swipe, assumed sneaking: every melee hit also lands a sweeping strike with the
+    // held sword's full stats, so two hits per melee hit (user-confirmed 2026-12-30). finalDamage.js
+    // adds the second hit. Checked after the Fragged ids map, so Fragged Wolfhound counts.
+    hasBeastSwipe: hasFullSet(loadout, ARMOR_SLOTS, WOLFHOUND_SET),
     baseStats: Object.fromEntries(TRACKED_STATS.map((key) => [key, 0])),
     baseStatSources: Object.fromEntries(TRACKED_STATS.map((key) => [key, []])),
     // Gear-only deltas (dungeonized/master total minus normal total, summed across equipped items),

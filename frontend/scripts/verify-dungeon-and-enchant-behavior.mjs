@@ -2684,6 +2684,87 @@ try {
     }
   });
 
+  // 50ac. Archer is Slayer's armor with Terror in Crimson's place, Warden and Crown of Avarice
+  // included, and every bow as its weapons.
+  await check("Archer mode uses Slayer's armor with Terror in Crimson's place", async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const item = (id, category, strength) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore: [`§7Strength: §c+${strength}`] });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      armor: [
+        ...['', 'HOT_'].flatMap((p, n) => ['TERROR', 'CRIMSON'].map((f) => item(`${p}${f}_HELMET`, 'HELMET', 100 + 60 * n))),
+        item('WARDEN_HELMET', 'HELMET', 400),
+      ],
+    };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const weapon = { item: { ...item('TEST_SWORD', 'SWORD', 100), lore: ['§7Damage: §c+100'] }, modifiers: defaults.emptyModifiers() };
+    const offered = async (mode, id) => {
+      const helmet = { item: catalog.armor.find((a) => a.id === id), modifiers: { ...defaults.emptyModifiers(), stars: 10 } };
+      return (await optimizer.runOptimizer({ weapon, helmet }, catalog, build, mode, { name: 'Test Dummy', types: ['Undead'] })).slots.helmet.map((r) => r.itemId).sort();
+    };
+    assert.deepEqual(await offered('archer', 'TERROR_HELMET'), ['HOT_TERROR_HELMET', 'WARDEN_HELMET']);
+    assert.deepEqual(await offered('slayer', 'CRIMSON_HELMET'), ['HOT_CRIMSON_HELMET', 'WARDEN_HELMET']);
+    assert.ok(!(await offered('archer', 'CRIMSON_HELMET')).includes('HOT_CRIMSON_HELMET'), 'no Crimson line in Archer');
+    assert.ok(optimizer.OPTIMIZER_MODES.some((m) => m.id === 'archer') && optimizer.getModeConfig('archer').metric === 'dps');
+  });
+
+  // 50ad. Wolfhound's Beast Swipe: a full set, Fragged pieces included, lands every melee hit twice.
+  await check("Wolfhound's Beast Swipe lands every melee hit twice", async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const damageSources = await server.ssrLoadModule('/src/lib/damageSources.js');
+    const piece = (id, category, lore = []) => ({ item: { id, name: id, tier: 'LEGENDARY', category, lore }, modifiers: defaults.emptyModifiers() });
+    const set = (prefix, count = 4) =>
+      Object.fromEntries(['helmet', 'chestplate', 'leggings', 'boots'].slice(0, count).map((slot) => [slot, piece(`${prefix}_${slot.toUpperCase()}`, slot.toUpperCase())]));
+    const sword = piece('TEST_SWORD', 'SWORD', ['§7Damage: §c+100', '§7Strength: §c+100']);
+    const bow = piece('TEST_BOW', 'BOW', ['§7Damage: §c+100']);
+    const sourcesFor = (loadout) => damageSources.collectDamageSources(loadout, EMPTY_ITEM_DATA, { attributes: {} });
+    const mob = { name: 'Zombie', types: [] };
+
+    const loadout = { ...set('WOLFHOUND'), weapon: sword };
+    const sources = await sourcesFor(loadout);
+    assert.equal(sources.hasBeastSwipe, true, 'a full Wolfhound set');
+    assert.equal((await sourcesFor({ ...set('STARRED_WOLFHOUND'), weapon: sword })).hasBeastSwipe, true, 'Fragged Wolfhound counts');
+    assert.equal((await sourcesFor({ ...set('WOLFHOUND', 3), weapon: sword })).hasBeastSwipe, false, 'three pieces do not');
+
+    const dps = finalDamage.computeDpsBreakdown(sources, mob, loadout);
+    assert.ok(dps.melee > 0 && Math.abs(dps.beastSwipe - dps.melee) < 1e-6, 'the second hit equals the first');
+    const parts = dps.melee + dps.venomous + dps.thunderlord + dps.fireAspect + dps.crimsonSwipe + dps.beastSwipe;
+    assert.ok(Math.abs(dps.total - parts) < 1e-6, 'and counts in the total');
+    const hits = finalDamage.simulateHitByHit(sources, mob, loadout, null, 100).hits;
+    assert.ok(hits.length > 0 && hits.every((h) => h.meleeDamage > 0 && h.beastSwipeDamage === h.meleeDamage), 'the fight simulation hits twice too');
+    const bowLoadout = { ...set('WOLFHOUND'), weapon: bow };
+    assert.equal(finalDamage.computeDpsBreakdown(await sourcesFor(bowLoadout), mob, bowLoadout).beastSwipe, 0, 'a bow fires no swing');
+  });
+
+  // 50ae. The 2026-12-30 sidegrades land only where they were approved: Slayer and Dungeon/Archer.
+  // Archer shares Slayer's armor builder and bow list, and Berserker shares Dungeon/Archer's lines.
+  await check('New sidegrades reach Slayer and Dungeon/Archer only', async () => {
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const pricing = await server.ssrLoadModule('/src/lib/pricing.js');
+    const item = (id, category, strength) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore: [`§7Damage: §c+100`, `§7Strength: §c+${strength}`] });
+    const catalog = {
+      ...EMPTY_ITEM_DATA,
+      weapons: [item('POOCH_SWORD', 'SWORD', 100), item('TORMENTOR', 'SWORD', 400), item('TERMINATOR', 'BOW', 100), item('STARRED_ITEM_SPIRIT_BOW', 'DUNGEON BOW', 400)],
+      armor: [item('WARDEN_HELMET', 'HELMET', 100), item('STARRED_WARDEN_HELMET', 'HELMET', 400), item('SHADOW_ASSASSIN_HELMET', 'DUNGEON HELMET', 100), item('DIAMOND_NECRON_HEAD', 'DUNGEON HELMET', 400)],
+    };
+    const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const worn = (id, stars = 0) => ({ item: [...catalog.weapons, ...catalog.armor].find((x) => x.id === id), modifiers: { ...defaults.emptyModifiers(), stars } });
+    const offered = async (mode, loadout, slot, mob = { name: 'Test Dummy', types: ['Animal'] }) =>
+      (await optimizer.runOptimizer(loadout, catalog, build, mode, mob)).slots[slot].map((r) => r.itemId);
+
+    assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD') }, 'weapon')).includes('TORMENTOR'), 'Slayer: Tormentor in the Sven chain');
+    assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'Slayer: Fragged Warden');
+    assert.ok(!(await offered('archer', { weapon: worn('TERMINATOR'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'not in Archer');
+    for (const [mode, wanted] of [['dungeon_archer', true], ['dungeon_berserk', false], ['dungeon_healer_tank', false]]) {
+      const loadout = { weapon: worn('TERMINATOR', 5), helmet: worn('SHADOW_ASSASSIN_HELMET', 5) };
+      assert.equal((await offered(mode, loadout, 'helmet')).includes('DIAMOND_NECRON_HEAD'), wanted, `${mode}: Diamond heads`);
+      assert.equal((await offered(mode, loadout, 'weapon')).includes('STARRED_ITEM_SPIRIT_BOW'), wanted, `${mode}: Spirit Shortbow`);
+    }
+    assert.ok(!(await offered('archer', { weapon: worn('TERMINATOR') }, 'weapon')).includes('STARRED_ITEM_SPIRIT_BOW'), 'Archer keeps its bow list');
+    const midas = pricing.lookupCandidateCost({ category: 'Weapon', itemId: 'MIDAS_SWORD', special: 50_000_000 }, { costs: { itemPrices: { MIDAS_SWORD: 1_000_000 } } });
+    assert.equal(midas, 51_000_000, "Midas' Sword costs its price plus the 50m Price Paid");
+  });
+
   const loadoutCode = await server.ssrLoadModule('/src/lib/loadoutCode.js');
 
   // 51. A share link or saved loadout carries the Dungeon class and its level. Before this, only the
