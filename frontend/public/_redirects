@@ -1,1 +1,45 @@
-/*    /index.html   200
+# Every app route serves the page shell. Anything else falls through to 404.html with a real 404,
+# so made-up URLs don't look like endless copies of one page (the verify harness checks this list
+# against App.jsx). Placeholders are :a, :b, :c because Pages misreads one name that starts with
+# another in the same rule (:slot then :slotIndex).
+/ / 200
+/weapon / 200
+/pet / 200
+/pet/detail / 200
+/pet/item / 200
+/damage-sources / 200
+/compare / 200
+/optimizer / 200
+/accessory / 200
+/accessory/tuning / 200
+/player-levels / 200
+/target-mob / 200
+/attributes / 200
+/blessings / 200
+/debuffs / 200
+/hypixel-import / 200
+/credits / 200
+/privacy / 200
+/contact / 200
+/guides / 200
+/tutorial / 200
+/examples / 200
+/resources / 200
+/armor/:a / 200
+/armor/:a/variant/:b / 200
+/equipment/:a / 200
+/pet/:a / 200
+/hex/:a / 200
+/enchants/:a / 200
+/ultimate-enchants/:a / 200
+/enchant-levels/:a/:b / 200
+/gemstones/:a / 200
+/gemstones/:a/:b / 200
+/gemstones/:a/:b/:c / 200
+/books/:a / 200
+/reforges/:a / 200
+/reforges/:a/blacksmith / 200
+/special/:a / 200
+/stars/:a / 200
+/loadout/:a / 200
+/import/:a / 200

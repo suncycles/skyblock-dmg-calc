@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ItemDataProvider } from './context/ItemDataContext';
 import { BuildProvider } from './context/BuildContext';
@@ -45,10 +45,12 @@ const Attributes = lazy(() => import('./pages/Attributes'));
 const DungeonBlessings = lazy(() => import('./pages/DungeonBlessings'));
 const Debuffs = lazy(() => import('./pages/Debuffs'));
 const LoadoutLoader = lazy(() => import('./pages/LoadoutLoader'));
+import { applyPageMeta } from './lib/pageMeta';
 const HypixelImport = lazy(() => import('./pages/HypixelImport'));
 const ImportShortcut = lazy(() => import('./pages/ImportShortcut'));
 const Credits = lazy(() => import('./pages/Credits'));
 const Privacy = lazy(() => import('./pages/Privacy'));
+const Contact = lazy(() => import('./pages/Contact'));
 const Resources = lazy(() => import('./pages/Resources'));
 const Tutorial = lazy(() => import('./pages/Tutorial'));
 const Examples = lazy(() => import('./pages/Examples'));
@@ -63,6 +65,8 @@ function RouteFallback() {
 
 export default function App() {
   const location = useLocation();
+  // Title, description, robots and canonical per page (lib/pageMeta.js).
+  useEffect(() => applyPageMeta(location.pathname), [location.pathname]);
   return (
     <ItemDataProvider>
       <BuildProvider>
@@ -115,6 +119,7 @@ export default function App() {
                     <Route path="/import/:username" element={<ImportShortcut />} />
                     <Route path="/credits" element={<Credits />} />
                     <Route path="/privacy" element={<Privacy />} />
+                    <Route path="/contact" element={<Contact />} />
                     <Route path="/guides" element={<ComingSoon title="Guides" />} />
                     <Route path="/tutorial" element={<Tutorial />} />
                     <Route path="/examples" element={<Examples />} />

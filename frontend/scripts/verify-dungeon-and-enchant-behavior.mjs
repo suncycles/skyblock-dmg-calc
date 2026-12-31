@@ -2736,6 +2736,28 @@ try {
     assert.equal(finalDamage.computeDpsBreakdown(await sourcesFor(bowLoadout), mob, bowLoadout).beastSwipe, 0, 'a bow fires no swing');
   });
 
+  // 50af. Crawlers see real pages: every app route (and only those) serves the shell, anything else
+  // gets 404.html's real 404, and the sitemap lists exactly the indexed pages (AdSense review 2026-12-30).
+  await check('Route rules, 404 page and sitemap match the app', async () => {
+    const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const appRoutes = [...file('../src/App.jsx').matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== '*');
+    const rules = file('../public/_redirects').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/));
+    assert.ok(rules.every(([, to, status]) => to === '/' && status === '200'), 'every rule serves the shell');
+    assert.ok(!rules.some(([from]) => from.includes('*')), 'no catch-all, so unknown URLs 404');
+    const shape = (path) => path.replace(/:\w+/g, ':');
+    assert.deepEqual(rules.map(([from]) => shape(from)).sort(), appRoutes.map(shape).sort(), '_redirects lists every App.jsx route');
+    for (const [from] of rules) {
+      const names = from.match(/:\w+/g) || [];
+      assert.ok(names.every((n, i) => names.every((m, j) => i === j || !m.startsWith(n))), `${from}: no placeholder name starts another`);
+    }
+    assert.ok(/<title>Page not found/.test(file('../public/404.html')), '404.html exists');
+    const { INDEXED_PAGES, SITE_ORIGIN } = await server.ssrLoadModule('/src/lib/pageMeta.js');
+    const locs = [...file('../public/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(locs.sort(), Object.keys(INDEXED_PAGES).map((p) => SITE_ORIGIN + p).sort(), 'sitemap lists the indexed pages');
+    for (const p of Object.keys(INDEXED_PAGES)) assert.ok(appRoutes.includes(p), `indexed page ${p} is a real route`);
+    assert.ok(file('../public/robots.txt').includes(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`), 'robots.txt points at the sitemap');
+  });
+
   // 50ae. The 2026-12-30 sidegrades land only where they were approved: Slayer and Dungeon/Archer.
   // Archer shares Slayer's armor builder and bow list, and Berserker shares Dungeon/Archer's lines.
   await check('New sidegrades reach Slayer and Dungeon/Archer only', async () => {

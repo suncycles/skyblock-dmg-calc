@@ -34,6 +34,7 @@ const ROUTES = [
   [/^\/hypixel-import$/, 'Hypixel Import'],
   [/^\/credits$/, 'Credits'],
   [/^\/privacy$/, 'Privacy'],
+  [/^\/contact$/, 'Contact'],
   [/^\/guides$/, 'Guides'],
   [/^\/tutorial$/, 'Tutorial'],
   [/^\/examples$/, 'Examples'],

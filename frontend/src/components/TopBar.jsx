@@ -11,6 +11,7 @@ const MENU_SECTIONS = [
     title: 'Build',
     links: [
       { to: '/hypixel-import', label: 'Import from Hypixel', icon: '/images/manual/cmd.webp' },
+      { to: '/damage-sources', label: 'Damage', icon: '/images/manual/dmg.webp' },
       { to: '/compare', label: 'Compare', icon: '/images/manual/Armor_Stand.webp' },
       { to: '/optimizer', label: 'Damage Optimizer', icon: '/images/manual/dmg.webp' },
     ],
@@ -25,7 +26,10 @@ const MENU_SECTIONS = [
   },
   {
     title: 'About',
-    links: [{ to: '/privacy', label: 'Privacy', icon: '/images/vanilla/Paper.webp' }],
+    links: [
+      { to: '/contact', label: 'Contact', icon: '/images/vanilla/Book_and_Quill.webp' },
+      { to: '/privacy', label: 'Privacy', icon: '/images/vanilla/Paper.webp' },
+    ],
   },
 ];
 
@@ -165,13 +169,12 @@ export default function TopBar() {
                 <RedoIcon />
               </button>
             </div>
-            {/* Damage carries the emphasis, not Credits - it's the app's whole point, and the
-                previous weighting had the least-used link rendered boldest. */}
-            {pathname === '/damage-sources' ? (
-              <span className="font-bold text-white/60 cursor-default">Damage</span>
+            {/* Contact took Damage's spot (user direction 2026-12-30); Damage lives in the menu's Build list. */}
+            {pathname === '/contact' ? (
+              <span className="font-bold text-white/60 cursor-default">Contact</span>
             ) : (
-              <Link to="/damage-sources" className="font-bold text-white hover:text-white/80 transition-colors">
-                Damage
+              <Link to="/contact" className="font-bold text-white hover:text-white/80 transition-colors">
+                Contact
               </Link>
             )}
             {pathname === '/credits' ? (
