@@ -1,5 +1,4 @@
 import { rarityColorCode } from './mcText';
-import { MAX_BASE_STAT_BOOST_PERCENTAGE } from './tieredArmorStats';
 import { reforgeRarityFor } from './dungeonHeads';
 
 // Recombobulator 3000 has no flat stat bonus of its own - its real effect is bumping which
@@ -18,10 +17,8 @@ export function bumpRarity(tier) {
   return RARITY_UPGRADE_ORDER[idx + 1].toUpperCase();
 }
 
-// An equipped slot's current effective rarity - accounts for a Recombobulator bump, a real
-// Gear-Score tiered-stat item's own baseStatBoostPercentage=50 bump (see lib/tieredArmorStats.js;
-// independent of and stacking with Recombobulator: catalog Epic -> boost bump -> Legendary ->
-// recomb bump -> Mythic), and items whose real tier is tracked separately from the bundled data
+// An equipped slot's current effective rarity - accounts for a Recombobulator bump and items whose
+// real tier is tracked separately from the bundled data
 // (rarityOverride, e.g. David's Cloak's Hunting-milestone tier). Shared wherever a slot needs the
 // item's rarity without building the full tooltip (e.g. Landing's per-slot rarity glow).
 export function getDisplayTier(item, modifiers) {
@@ -30,7 +27,6 @@ export function getDisplayTier(item, modifiers) {
   // reads its stand-in rarity instead (lib/dungeonHeads.js), which is what makes reforging and
   // recombobulating one work at all. Everything else passes its real tier through.
   let tier = modifiers?.rarityOverride || reforgeRarityFor(item.id, item.tier);
-  if (modifiers?.baseStatBoostPercentage === MAX_BASE_STAT_BOOST_PERCENTAGE) tier = bumpRarity(tier);
   if (modifiers?.recombobulated) tier = bumpRarity(tier);
   return tier;
 }

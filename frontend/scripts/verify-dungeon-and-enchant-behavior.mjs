@@ -134,8 +134,9 @@ try {
     assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'SOULWEAVER_GLOVES', stars: 0 }), true, 'Soulweaver Gloves are pre-dungeonized');
     // A DUNGEON-category piece NOT on that list still needs real evidence - the category marks
     // gear as eligible, and a crafted-but-unconverted copy is a real thing.
-    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'BOUNCY_BOOTS', stars: 0 }, { category: 'DUNGEON BOOTS' }), false, 'category alone is not proof');
-    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'BOUNCY_BOOTS', stars: 5 }, { category: 'DUNGEON BOOTS' }), true, 'stars on dungeon gear are');
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'ADAPTIVE_BOOTS', stars: 0 }, { category: 'DUNGEON BOOTS' }), false, 'category alone is not proof');
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'ADAPTIVE_BOOTS', stars: 5 }, { category: 'DUNGEON BOOTS' }), true, 'stars on dungeon gear are');
+    assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'BOUNCY_BOOTS', stars: 0 }, { category: 'DUNGEON BOOTS' }), true, 'Bouncy Boots is a mob drop');
     // Gear-Score tiered-stat items are mob-drop-only with no non-dungeon variant, so they are always
     // dungeonized even when the per-copy NBT carries no `dungeon_item` key.
     assert.equal(hypixelImport.resolveDungeonizedFlag({ id: 'SKELETON_MASTER_CHESTPLATE', dungeonized: false }), true, 'a tiered-stat item must resolve dungeonized even without the NBT flag');
@@ -261,16 +262,16 @@ try {
     assert.equal(packed[1].split('§7, ').length, 3);
   });
 
-  // 10. Gear-Score tiered stats (Skeleton Master and Zombie Knight families): a per-copy item_tier
-  // plus baseStatBoostPercentage replaces the catalog's pristine value for the stats Hypixel's
-  // tiered_stats table covers, and baseStatBoostPercentage at its max bumps rarity one tier,
-  // stacking with Recombobulator. Pinned with self-contained numbers.
-  await check('Gear-Score tiered stats replace catalog pristine + bump rarity', async () => {
+  // 10. Dungeon mob drops: a per-copy item_tier plus baseStatBoostPercentage replaces the catalog's
+  // pristine value for the stats Hypixel's tiered_stats table covers. Rarity never moves with
+  // quality (user-confirmed 2026-12-30): Skeleton Master is Legendary, and only a Recombobulator
+  // raises it. Pinned with self-contained numbers.
+  await check('Gear-Score tiered stats replace catalog pristine, rarity unchanged', async () => {
     const catalogItem = {
       id: 'SKELETON_MASTER_CHESTPLATE',
-      tier: 'EPIC',
+      tier: 'LEGENDARY',
       category: 'DUNGEON CHESTPLATE',
-      lore: ['§7Gear Score: §d142', '§7Health: §c+26', '§7Defense: §a+42', '', '§6§lEPIC DUNGEON CHESTPLATE'],
+      lore: ['§7Gear Score: §d142', '§7Health: §c+26', '§7Defense: §a+42', '', '§6§lLEGENDARY DUNGEON CHESTPLATE'],
     };
     const itemData = { weapons: [], armor: [catalogItem], equipment: [], reforges: {}, reforgeStones: {}, enchants: {} };
     const modifiers = { ...BARE_MODIFIERS, stars: 5, recombobulated: true, itemTier: 10, baseStatBoostPercentage: tieredArmorStats.MAX_BASE_STAT_BOOST_PERCENTAGE };
@@ -283,10 +284,12 @@ try {
     const lines = await itemTooltip.buildFullItemTooltipLines(catalogItem, modifiers, itemData, 0, 0, 0, undefined, 0, undefined, false, false, 0);
     // applyRecombToLore appends a trailing "§8Rarity Upgraded" line after the actual tag line.
     const tagLine = lines[lines.length - 2];
-    assert.ok(tagLine.includes('MYTHIC'), `boost bump (Epic->Legendary) + recomb bump (Legendary->Mythic) must stack to Mythic, got: ${tagLine}`);
+    assert.ok(tagLine.includes('MYTHIC'), `Recombobulator alone takes Legendary to Mythic, got: ${tagLine}`);
+    const unrecombed = await itemTooltip.buildFullItemTooltipLines(catalogItem, { ...modifiers, recombobulated: false }, itemData, 0, 0, 0, undefined, 0, undefined, false, false, 0);
+    assert.ok(unrecombed.at(-1).includes('LEGENDARY'), `quality 50 keeps Legendary, got: ${unrecombed.at(-1)}`);
+    assert.equal(recombobulator.getDisplayTier(catalogItem, { ...modifiers, recombobulated: false }), 'LEGENDARY');
 
-    // A manually-built copy, with no per-copy itemTier, falls back to the catalog's pristine value
-    // and is unaffected by this mechanic.
+    // A copy with no floor or quality reads as floor 1, the catalog's own printed row.
     const manualTotals = await itemStatTotals.computeItemStatTotals(catalogItem, { ...modifiers, itemTier: null, baseStatBoostPercentage: 0 }, itemData, { catacombsLevel: 0 });
     assert.notEqual(manualTotals.health.nonDungeonStarred, 92.4, 'a manually-built item must NOT get the real per-copy tiered total');
   });
@@ -305,9 +308,9 @@ try {
   await check('Gear-Score tiered item reproduces real Crit Damage exactly (119.8 / 665.6)', async () => {
     const catalogItem = {
       id: 'SKELETON_MASTER_CHESTPLATE',
-      tier: 'EPIC',
+      tier: 'LEGENDARY',
       category: 'DUNGEON CHESTPLATE',
-      lore: ['§7Gear Score: §d142', '§7Crit Damage: §9+22', '', '§6§lEPIC DUNGEON CHESTPLATE'],
+      lore: ['§7Gear Score: §d142', '§7Crit Damage: §9+22', '', '§6§lLEGENDARY DUNGEON CHESTPLATE'],
     };
     const itemData = {
       weapons: [], armor: [catalogItem], equipment: [],
@@ -2168,7 +2171,7 @@ try {
     assert.deepEqual(await optimizer.evaluateCollectionCandidate(loadoutWith({}), EMPTY_ITEM_DATA, build, slayer, mob), [], 'no The One, no row');
     assert.deepEqual(await optimizer.evaluateCollectionCandidate(loadoutWith(theOne), EMPTY_ITEM_DATA, { ...build, collections: null }, slayer, mob), [], 'needs an import');
 
-    const dungeon = optimizer.getModeConfig('dungeon_healer_tank');
+    const dungeon = optimizer.getModeConfig('dungeon_archer');
     const gain = async (dungeonized) => {
       const loadout = loadoutWith({ ...theOne, dungeonized });
       const [r] = await optimizer.evaluateCollectionCandidate(loadout, EMPTY_ITEM_DATA, build, dungeon, mob);
@@ -2289,7 +2292,7 @@ try {
     const item = (id, category, lore) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore });
     const catalog = {
       ...EMPTY_ITEM_DATA,
-      equipment: [item('ENDER_NECKLACE', 'NECKLACE', ['§7Attack Speed: §e+30%']), item('ENDER_BELT', 'BELT', ['§7Strength: §c+50', '§7Attack Speed: §e+30%'])],
+      equipment: [item('MOLTEN_NECKLACE', 'NECKLACE', ['§7Attack Speed: §e+30%']), item('MOLTEN_BELT', 'BELT', ['§7Strength: §c+50', '§7Attack Speed: §e+30%'])],
     };
     const weapon = { item: item('TEST_SWORD', 'SWORD', ['§7Damage: §c+100']), modifiers: defaults.emptyModifiers() };
     const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
@@ -2297,8 +2300,8 @@ try {
     const run = (miscStats) => optimizer.runOptimizer({ weapon }, catalog, { ...build, miscStats }, 'slayer', mob);
     const low = await run({});
     assert.ok(low.bonusAttackSpeed < optimizer.SLAYER_ATTACK_SPEED_TARGET);
-    assert.ok(low.slots.necklace.find((r) => r.itemId === 'ENDER_NECKLACE')?.label.endsWith('[REACH 82⚔ ATKSPD]'), 'Attack Speed alone is marked');
-    assert.ok(!low.slots.belt.find((r) => r.itemId === 'ENDER_BELT')?.label.includes('ATKSPD'), 'a harder hit is not');
+    assert.ok(low.slots.necklace.find((r) => r.itemId === 'MOLTEN_NECKLACE')?.label.endsWith('[REACH 82⚔ ATKSPD]'), 'Attack Speed alone is marked');
+    assert.ok(!low.slots.belt.find((r) => r.itemId === 'MOLTEN_BELT')?.label.includes('ATKSPD'), 'a harder hit is not');
   });
 
   // 50s. Every Attack Speed source lands on bonus_attack_speed. NEU-REPO's reforge tables call it
@@ -2641,11 +2644,11 @@ try {
     const item = (id, category, strength) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore: [`§7Strength: §c+${strength}`] });
     const catalog = {
       ...EMPTY_ITEM_DATA,
-      armor: [item('FIERY_HOLLOW_CHESTPLATE', 'CHESTPLATE', 100), item('INFERNAL_HOLLOW_CHESTPLATE', 'CHESTPLATE', 130)],
+      armor: [item('FIERY_CRIMSON_CHESTPLATE', 'CHESTPLATE', 100), item('INFERNAL_CRIMSON_CHESTPLATE', 'CHESTPLATE', 130)],
       costs: {
         itemPrices: {},
-        starCosts: { FIERY_HOLLOW_CHESTPLATE_9: 70, FIERY_HOLLOW_CHESTPLATE_10: 100, INFERNAL_HOLLOW_CHESTPLATE_1: 40 },
-        prestigeCosts: { FIERY_HOLLOW_CHESTPLATE: { to: 'INFERNAL_HOLLOW_CHESTPLATE', coins: 53 } },
+        starCosts: { FIERY_CRIMSON_CHESTPLATE_9: 70, FIERY_CRIMSON_CHESTPLATE_10: 100, INFERNAL_CRIMSON_CHESTPLATE_1: 40 },
+        prestigeCosts: { FIERY_CRIMSON_CHESTPLATE: { to: 'INFERNAL_CRIMSON_CHESTPLATE', coins: 53 } },
       },
     };
     const build = { playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
@@ -2667,11 +2670,11 @@ try {
       steps.push([state.loadout.chestplate.item.id, state.loadout.chestplate.modifiers.stars, next[0].cost]);
     }
     assert.deepEqual(steps, [
-      ['FIERY_HOLLOW_CHESTPLATE', 10, 30],
-      ['INFERNAL_HOLLOW_CHESTPLATE', 0, 53],
-      ['INFERNAL_HOLLOW_CHESTPLATE', 1, 40],
+      ['FIERY_CRIMSON_CHESTPLATE', 10, 30],
+      ['INFERNAL_CRIMSON_CHESTPLATE', 0, 53],
+      ['INFERNAL_CRIMSON_CHESTPLATE', 1, 40],
     ]);
-    // Infernal shares the Slayer helmet's last tier with Crown of Avarice, and Diana's chestplate's
+    // Infernal shares a Slayer helmet box with Crown of Avarice, and Diana's chestplate's last box
     // with Mythos. Neither lets a lower piece skip to it.
     const helmets = { ...catalog, armor: ['', 'HOT_', 'INFERNAL_'].flatMap((p, n) => ['HELMET', 'CHESTPLATE'].map((c) => item(`${p}CRIMSON_${c}`, c, 100 + 60 * n))) };
     for (const [mode, slot] of [['slayer', 'helmet'], ['diana', 'chestplate']]) {
@@ -2794,9 +2797,9 @@ try {
     assert.ok(Math.abs((await score(plain)) - (await pageAverage(plain))) < 1e-6, 'no Crimson, no change');
   });
 
-  // 50ae. The 2026-12-30 sidegrades land only where they were approved: Slayer and Dungeon/Archer.
-  // Archer shares Slayer's armor builder and bow list, and Berserker shares Dungeon/Archer's lines.
-  await check('New sidegrades reach Slayer and Dungeon/Archer only', async () => {
+  // 50ae. The 2026-12-30 sidegrades land only where they were approved: Slayer and Dungeon/Bow, plus
+  // Fragged Warden in Archer from the user's later Archer lines. Berserker and Healer/Tank modes are gone.
+  await check('New sidegrades reach Slayer and Dungeon/Bow only', async () => {
     const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
     const pricing = await server.ssrLoadModule('/src/lib/pricing.js');
     const item = (id, category, strength) => ({ id, name: id, material: 'STONE', category, tier: 'LEGENDARY', lore: [`§7Damage: §c+100`, `§7Strength: §c+${strength}`] });
@@ -2815,15 +2818,18 @@ try {
 
     assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD') }, 'weapon')).includes('TORMENTOR'), 'Slayer: Tormentor in the Sven chain');
     assert.ok((await offered('slayer', { weapon: worn('POOCH_SWORD'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'Slayer: Fragged Warden');
-    assert.ok(!(await offered('archer', { weapon: worn('TERMINATOR'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'not in Archer');
+    assert.ok((await offered('archer', { weapon: worn('TERMINATOR'), helmet: worn('WARDEN_HELMET') }, 'helmet')).includes('STARRED_WARDEN_HELMET'), 'Archer too, from its own lines');
     // Wolfhound sits beside Infernal, in the last tier, so a Basic Crimson piece reaches it while Infernal stays a step away.
     const fromBasic = await offered('slayer', { weapon: worn('POOCH_SWORD'), chestplate: worn('CRIMSON_CHESTPLATE') }, 'chestplate');
     assert.ok(fromBasic.includes('WOLFHOUND_CHESTPLATE') && fromBasic.includes('STARRED_WOLFHOUND_CHESTPLATE'), `Wolfhound from Basic Crimson: ${fromBasic}`);
     assert.ok(!fromBasic.includes('INFERNAL_CRIMSON_CHESTPLATE'), 'Infernal still needs the tiers before it');
-    for (const [mode, wanted] of [['dungeon_archer', true], ['dungeon_berserk', false], ['dungeon_healer_tank', false]]) {
+    assert.deepEqual(optimizer.OPTIMIZER_MODES.filter((m) => m.id.startsWith('dungeon_')).map((m) => m.label), ['Dungeon / Bow', 'Dungeon / Mage Beam', 'Dungeon / Mage Ability']);
+    for (const [mode, wanted] of [['dungeon_archer', true]]) {
       const loadout = { weapon: worn('TERMINATOR', 5), helmet: worn('SHADOW_ASSASSIN_HELMET', 5) };
       assert.equal((await offered(mode, loadout, 'helmet')).includes('DIAMOND_NECRON_HEAD'), wanted, `${mode}: Diamond heads`);
-      assert.equal((await offered(mode, loadout, 'weapon')).includes('STARRED_ITEM_SPIRIT_BOW'), wanted, `${mode}: Spirit Shortbow`);
+      // From a weapon outside every bow line, so each line is walked from its start: Dungeon/Archer
+      // ranks Spirit Shortbow below Terminator (user-set 2026-12-30).
+      assert.equal((await offered(mode, { weapon: worn('POOCH_SWORD') }, 'weapon')).includes('STARRED_ITEM_SPIRIT_BOW'), wanted, `${mode}: Spirit Shortbow`);
     }
     assert.ok(!(await offered('archer', { weapon: worn('TERMINATOR') }, 'weapon')).includes('STARRED_ITEM_SPIRIT_BOW'), 'Archer keeps its bow list');
     const midas = pricing.lookupCandidateCost({ category: 'Weapon', itemId: 'MIDAS_SWORD', special: 50_000_000 }, { costs: { itemPrices: { MIDAS_SWORD: 1_000_000 } } });
@@ -2875,7 +2881,7 @@ try {
         playerStats: {}, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [],
         blessing: { levels: dungeonBlessing.emptyBlessingLevels(), forbiddenBlessingLevel: 0, masterSkullTier: 5, paulBuff: false },
       };
-      const mode = inDungeon ? 'dungeon_healer_tank' : 'slayer';
+      const mode = inDungeon ? 'dungeon_archer' : 'slayer';
       const { results } = await accessoryOptimizer.evaluateAccessoryCandidates(loadout, itemData, build, mode, mob, [skull, generic]);
       return { skull: results.find((r) => r.id === skull.id), generic: results.find((r) => r.id === generic.id) };
     };
@@ -3100,6 +3106,91 @@ try {
     for (const f of animated) assert.ok(!isAnimated(new URL(`still/${f}`, dir)), `${f} has a still copy`);
     assert.equal(getMobModelIcon('Ashfang', true), '/images/mob_images/still/ashfang.webp');
     assert.equal(getMobModelIcon('Ashfang'), '/images/mob_images/ashfang.webp');
+  });
+
+  // 64. Several Kuudra power tiers can share one gear-lines box (Slayer's helmet, Diana's armor,
+  // user-set 2026-12-30). The tier lock still offers only the next power tier once the worn piece's
+  // stars are maxed, and a non-Kuudra drop in a shared box (Mythos) is never held behind those stars.
+  await check('Kuudra tiers sharing a box still unlock one at a time, and Mythos is not locked behind them', async () => {
+    const fs = await import('node:fs');
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const read = (file) => {
+      const raw = JSON.parse(fs.readFileSync(new URL(`../../worker/src/data/${file}.json`, import.meta.url), 'utf8'));
+      return Array.isArray(raw) ? raw : Object.values(raw)[0];
+    };
+    const catalog = { ...EMPTY_ITEM_DATA, weapons: read('weapons'), armor: read('armor'), equipment: read('equipment') };
+    const find = (id) => [...catalog.weapons, ...catalog.armor, ...catalog.equipment].find((i) => i.id === id);
+    const wear = (id, stars = 0) => ({ item: find(id), modifiers: { ...defaults.emptyModifiers(), stars } });
+    const build = { playerStats: { combatLevel: 50 }, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const others = { chestplate: wear('SHADOW_ASSASSIN_CHESTPLATE'), leggings: wear('SHADOW_ASSASSIN_LEGGINGS'), boots: wear('SHADOW_ASSASSIN_BOOTS') };
+    const kuudraRows = async (helmet, stars) => {
+      const r = await optimizer.runOptimizer({ weapon: wear('REAPER_SWORD'), helmet: wear(helmet, stars), ...others }, catalog, build, 'slayer', { name: 'Revenant Horror', types: ['Undead', 'Boss'] });
+      return r.slots.helmet.map((x) => x.itemId).filter((id) => /CRIMSON_HELMET$/.test(id));
+    };
+    // Hot, Fiery and Burning Crimson share Slayer's second helmet box.
+    assert.deepEqual(await kuudraRows('CRIMSON_HELMET', 0), [], 'nothing until the worn piece is maxed');
+    assert.deepEqual(await kuudraRows('HOT_CRIMSON_HELMET', 10), ['BURNING_CRIMSON_HELMET'], 'Hot steps to Burning, in its own box');
+    assert.deepEqual(await kuudraRows('FIERY_CRIMSON_HELMET', 10), ['INFERNAL_CRIMSON_HELMET']);
+    // Diana: Mythos Helmet shares the Hot Crimson box. Boosted so it would win wherever it is offered.
+    const mythos = find('MYTHOS_HELMET');
+    const boosted = { ...catalog, armor: catalog.armor.map((i) => (i === mythos ? { ...i, lore: ['§7Strength: §c+5000', ...i.lore] } : i)) };
+    const griffin = { item: { id: 'GRIFFIN_LEGENDARY', petId: 'GRIFFIN', name: 'Griffin', tier: 'LEGENDARY' }, modifiers: { ...defaults.emptyPetModifiers(), level: 100 } };
+    const r = await optimizer.runOptimizer(
+      { weapon: wear('SWORD_OF_REVELATIONS'), helmet: wear('CRIMSON_HELMET', 0), ...others, pet: griffin },
+      boosted, build, 'diana', { name: 'Minos Inquisitor', types: ['Elusive', 'Humanoid', 'Mythological'] },
+    );
+    assert.ok(r.slots.helmet.some((x) => x.itemId === 'MYTHOS_HELMET'), 'Mythos offered from an unstarred Crimson helmet');
+  });
+
+  // 65. Item Quality for every dungeon mob drop (user-set 2026-12-30): the 67 Hypixel tables, floor 1
+  // equal to what the catalog prints, the optimizer scoring a suggested drop at floor 10 quality 50
+  // and applying the same, and Kalhuiki Mask (a tribe mask, not a dungeon drop) left out.
+  await check('Dungeon mob drops use their floor and quality tables', async () => {
+    const fs = await import('node:fs');
+    const defaults = await server.ssrLoadModule('/src/lib/defaultModifiers.js');
+    const tables = JSON.parse(fs.readFileSync(new URL('../src/lib/tieredStats.json', import.meta.url), 'utf8'));
+    const read = (file) => {
+      const raw = JSON.parse(fs.readFileSync(new URL(`../../worker/src/data/${file}.json`, import.meta.url), 'utf8'));
+      return Array.isArray(raw) ? raw : Object.values(raw)[0];
+    };
+    const catalog = { ...EMPTY_ITEM_DATA, weapons: read('weapons'), armor: read('armor'), equipment: read('equipment') };
+    const find = (id) => [...catalog.weapons, ...catalog.armor].find((i) => i.id === id);
+    assert.equal(Object.keys(tables).length, 67);
+    assert.ok(!tieredArmorStats.isTieredArmorStatItem('KALHUIKI_MASK') && tieredArmorStats.isTieredArmorStatItem('MACHINE_GUN_BOW'));
+    let compared = 0;
+    for (const [id, stats] of Object.entries(tables)) {
+      const item = find(id);
+      if (!item) continue; // Skeleton Lord Bow isn't in the catalog
+      for (const stat of Object.keys(stats)) {
+        assert.equal(tieredArmorStats.computeTieredPristineStat(id, stat, 1, 0), starring.parseBaseStatValue(item.lore, stat), `${id} ${stat}: floor 1 is what the catalog prints`);
+        compared++;
+      }
+    }
+    assert.ok(compared > 180, `${compared} stats compared`);
+    assert.equal(tieredArmorStats.computeTieredPristineStat('SKELETON_MASTER_CHESTPLATE', 'defense', null, 50), 63, 'quality without a floor reads floor 1: ceil(42 x 1.5)');
+    assert.equal(tieredArmorStats.computeTieredPristineStat('CRYPT_BOW', 'strength', 10, 50), 75, "a one-value table holds on every floor");
+    assert.equal(recombobulator.getDisplayTier(find('SKELETON_MASTER_CHESTPLATE'), { baseStatBoostPercentage: 50 }), 'LEGENDARY');
+
+    const wear = (id, stars = 0) => ({ item: find(id), modifiers: { ...defaults.emptyModifiers(), stars } });
+    const build = { playerStats: { combatLevel: 50, catacombsLevel: 50 }, attributes: {}, miscStats: {}, essencePerks: {}, bestiaryMaxedMobs: [] };
+    const loadout = { weapon: wear('TERMINATOR'), chestplate: wear('SHADOW_ASSASSIN_CHESTPLATE') };
+    const r = await optimizer.runOptimizer(loadout, catalog, build, 'dungeon_archer', { name: 'Zombie', types: ['Undead'] });
+    const row = r.slots.chestplate.find((x) => x.itemId === 'SKELETON_MASTER_CHESTPLATE');
+    assert.ok(row, `Skeleton Master offered: ${r.slots.chestplate.map((x) => x.itemId)}`);
+    assert.deepEqual(row.apply.find((s) => s.type === 'setItemQuality'), { type: 'setItemQuality', slot: 'chestplate', itemTier: 10, baseStatBoostPercentage: 50 });
+    assert.ok(applyResult.canApplyPurely(row), 'the planner can apply it too');
+    const after = applyResult.applyResultToState({ loadout }, row, catalog);
+    assert.equal(after.loadout.chestplate.modifiers.itemTier, 10);
+    assert.equal(after.loadout.chestplate.modifiers.baseStatBoostPercentage, 50);
+    // Not on a piece that isn't a mob drop.
+    const sa = applyResult.applyResultToState({ loadout }, { apply: [{ type: 'setItemQuality', slot: 'chestplate', itemTier: 10, baseStatBoostPercentage: 50 }] }, catalog);
+    assert.equal(sa.loadout.chestplate.modifiers.itemTier, null);
+
+    // Share links keep both.
+    const code = await loadoutCode.encodeLoadout({ loadout: after.loadout });
+    const decoded = await loadoutCode.decodeLoadoutCode(code, catalog);
+    assert.equal(decoded.loadout.chestplate.modifiers.itemTier, 10);
+    assert.equal(decoded.loadout.chestplate.modifiers.baseStatBoostPercentage, 50);
   });
 } finally {
   await server.close();

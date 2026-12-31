@@ -11,7 +11,6 @@ import { getGearType } from './gearType';
 import { applyDungeonizeToLore } from './dungeonize';
 import { MYTHOLOGICAL_STAT_DOUBLE_IDS } from './armorSetBonuses';
 import { computeItemStatTotals, normalizeAttackSpeedLabel } from './itemStatTotals';
-import { MAX_BASE_STAT_BOOST_PERCENTAGE } from './tieredArmorStats';
 import { parseBaseStatValue } from './starring';
 
 // Past this many normal enchants they pack three to a line, comma-separated, as the in-game
@@ -135,16 +134,7 @@ export async function buildFullItemTooltipLines(
 
   lore = insertEnchantLines(lore, buildAppliedEnchantLines(modifiers));
   if (modifiers.rarityOverride) lore = applyRarityTagToLore(lore, item.tier, baseTier);
-  // Real Gear-Score tiered-stat item (Skeleton Master/Zombie Knight - lib/tieredArmorStats.js) at
-  // its max boost bumps rarity +1 tier, independent of and BEFORE any Recombobulator bump (mirrors
-  // getDisplayTier's own ordering above: catalog Epic -> this bump -> Legendary -> recomb bump ->
-  // Mythic).
-  let tierAfterBoostBump = baseTier;
-  if (modifiers.baseStatBoostPercentage === MAX_BASE_STAT_BOOST_PERCENTAGE) {
-    tierAfterBoostBump = bumpRarity(baseTier);
-    lore = applyRarityTagToLore(lore, baseTier, tierAfterBoostBump);
-  }
-  if (modifiers.recombobulated) lore = applyRecombToLore(lore, tierAfterBoostBump);
+  if (modifiers.recombobulated) lore = applyRecombToLore(lore, baseTier);
   lore = applyFabledToLore(lore, modifiers.reforge);
 
   const reforgePrefix = modifiers.reforge ? `${modifiers.reforge} ` : '';

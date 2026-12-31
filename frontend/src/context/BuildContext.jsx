@@ -24,6 +24,7 @@ import { countGemstoneSlots, getAllowedGemsForSlotType } from '../lib/gemstones'
 import { isReforgeApplicable } from '../lib/reforgeData';
 import { useItemData } from './ItemDataContext';
 import { getSpecialConfig } from '../lib/specialWeapons';
+import { isTieredArmorStatItem, MAX_BASE_STAT_BOOST_PERCENTAGE, MAX_ITEM_TIER } from '../lib/tieredArmorStats';
 import { MOB_LOCATIONS } from '../lib/mobLocations';
 import { GOD_POTION_MIXINS } from '../lib/godPotion';
 import { DEFAULT_DUNGEON_CLASS, MAX_DUNGEON_CLASS_LEVEL, isDungeonClassId } from '../lib/dungeonClass';
@@ -1493,6 +1494,25 @@ export function BuildProvider({ children }) {
     [updateSlotModifiers],
   );
 
+  // A dungeon mob drop's Item Quality and Floor Tier (lib/tieredArmorStats.js). `patch` holds either
+  // or both; Edit All skips pieces that aren't mob drops.
+  const setItemQuality = useCallback(
+    (slot, patch, respectEditAll = true) => {
+      updateSlotModifiers(
+        slot,
+        (modifiers, item) => {
+          if (item && !isTieredArmorStatItem(item.id)) return modifiers;
+          const next = { ...modifiers };
+          if ('itemTier' in patch) next.itemTier = Math.max(1, Math.min(MAX_ITEM_TIER, Math.floor(patch.itemTier) || 1));
+          if ('baseStatBoostPercentage' in patch) next.baseStatBoostPercentage = Math.max(0, Math.min(MAX_BASE_STAT_BOOST_PERCENTAGE, Math.floor(patch.baseStatBoostPercentage) || 0));
+          return next;
+        },
+        respectEditAll,
+      );
+    },
+    [updateSlotModifiers],
+  );
+
   // Turning Dungeonize off also clears Master Stars - an item can't hold them without being dungeonized.
   const setDungeonized = useCallback(
     (slot, value) => {
@@ -1935,6 +1955,7 @@ export function BuildProvider({ children }) {
         applyReforge,
         setStarCount,
         setRarityOverride,
+        setItemQuality,
         setDungeonized,
         setDungeonizeOldCurve,
         setMasterStars,

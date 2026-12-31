@@ -18,8 +18,8 @@ export function emptyModifiers() {
     dungeonized: false, // Catacombs-level-scaled stat lines - see lib/dungeonize.js
     dungeonizeOldCurve: false, // true = pre-0.26.1 curve, false = current
     masterStars: 0, // Dungeonize-only stars, 5%/star up to 5 - see lib/starring.js. Always 0 unless dungeonized.
-    // Per-copy Gear Score data for tiered-stat items (lib/tieredArmorStats.js): the drop's floor
-    // 1-10 and its stat boost %. null/0 falls back to the catalog's pristine lore value.
+    // Item Quality for dungeon mob drops (lib/tieredArmorStats.js): the drop's floor 1-10 and its
+    // quality 0-50%. Unset reads as floor 1 at 0%, the catalog's printed stats.
     itemTier: null,
     baseStatBoostPercentage: 0,
   };

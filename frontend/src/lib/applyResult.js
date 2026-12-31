@@ -18,6 +18,7 @@ import { emptyAccessoryModifiers } from './defaultModifiers';
 import { MAX_MASTER_STARS, MASTER_STAR_MIN_BASE_STARS, getMaxStarsForItem } from './starring';
 import { isUltimateEnchant } from './enchantEffects';
 import { getSpecialConfig } from './specialWeapons';
+import { isTieredArmorStatItem } from './tieredArmorStats';
 import { countGemstoneSlots, getAllowedGemsForSlotType } from './gemstones';
 import { isReforgeApplicable } from './reforgeData';
 import { buildSlotEntry } from './slotSelection';
@@ -92,6 +93,12 @@ const STEPS = {
     withSlotModifiers(state, step.slot, (m, item) => (item && !getSpecialConfig(item.id)?.rarities ? m : { ...m, rarityOverride: step.tier })),
 
   setStarCount: (state, step) => setStars(state, step.slot, step.count),
+
+  // Same guard as BuildContext.setItemQuality: only a dungeon mob drop has a quality.
+  setItemQuality: (state, step) =>
+    withSlotModifiers(state, step.slot, (m, item) =>
+      item && !isTieredArmorStatItem(item.id) ? m : { ...m, itemTier: step.itemTier, baseStatBoostPercentage: step.baseStatBoostPercentage },
+    ),
 
   setDungeonized: (state, step) =>
     withSlotModifiers(state, step.slot, (m) => ({ ...m, dungeonized: !!step.value, masterStars: step.value ? m.masterStars : 0 })),

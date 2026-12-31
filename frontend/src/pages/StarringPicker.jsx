@@ -8,6 +8,8 @@ import { buildFullItemTooltipLines } from '../lib/itemTooltip';
 import { computeBasePetStats, computeItemChimeraBonus, computeManticoreClawBonus, petItemStatContext } from '../lib/petData';
 import { SLOT_TEXTURES } from '../lib/icons';
 import McTooltipLines from '../components/McTooltipLines';
+import NumberInput from '../components/NumberInput';
+import { isTieredArmorStatItem, MAX_BASE_STAT_BOOST_PERCENTAGE, MAX_ITEM_TIER } from '../lib/tieredArmorStats';
 
 const panel =
   'bg-[#c6c6c6] border-[3px] border-t-white border-l-white border-b-[#555555] border-r-[#555555] outline outline-2 outline-black';
@@ -19,7 +21,7 @@ const panel =
 export default function StarringPicker() {
   const { slot } = useParams();
   const navigate = useNavigate();
-  const { loadout, playerStats, maxedCollectionsCount, essencePerks, setStarCount, setDungeonized, setDungeonizeOldCurve, setMasterStars } = useBuild();
+  const { loadout, playerStats, maxedCollectionsCount, essencePerks, setStarCount, setDungeonized, setDungeonizeOldCurve, setMasterStars, setItemQuality } = useBuild();
   const { itemData } = useItemData();
   const item = loadout[slot] && loadout[slot].item;
   const modifiers = loadout[slot] && loadout[slot].modifiers;
@@ -96,6 +98,38 @@ export default function StarringPicker() {
             <div className="text-neutral-500 text-xs italic">Loading preview…</div>
           )}
         </div>
+
+        {/* Item Quality: dungeon mob drops only (lib/tieredArmorStats.js) */}
+        {isTieredArmorStatItem(item.id) && (
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-4 flex-wrap">
+              <label className="flex flex-col gap-1 text-sm font-bold text-black" htmlFor="item-quality">
+                Item Quality (0-{MAX_BASE_STAT_BOOST_PERCENTAGE}%)
+                <NumberInput
+                  id="item-quality"
+                  max={MAX_BASE_STAT_BOOST_PERCENTAGE}
+                  value={modifiers.baseStatBoostPercentage || 0}
+                  onChange={(n) => setItemQuality(slot, { baseStatBoostPercentage: n })}
+                  placeholder="0"
+                  className="w-28 px-3 py-2 bg-black text-white border-2 border-neutral-700 font-normal"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-bold text-black" htmlFor="item-floor-tier">
+                Floor Tier (1-{MAX_ITEM_TIER})
+                <NumberInput
+                  id="item-floor-tier"
+                  min={1}
+                  max={MAX_ITEM_TIER}
+                  value={modifiers.itemTier || 1}
+                  onChange={(n) => setItemQuality(slot, { itemTier: n })}
+                  placeholder="1"
+                  className="w-28 px-3 py-2 bg-black text-white border-2 border-neutral-700 font-normal"
+                />
+              </label>
+            </div>
+            <div className="text-xs text-neutral-700">Mob drops get better base stats from higher floors and quality.</div>
+          </div>
+        )}
 
         {/* Stars */}
         <div className="flex flex-col gap-2">
